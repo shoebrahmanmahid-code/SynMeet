@@ -426,6 +426,12 @@ body{overscroll-behavior-y:contain}
 .notification-open strong{font-size:12px}
 .notification-open small{font-size:10px;color:var(--muted)}
 .notification-open i{font-size:10px;color:#1877f2;font-style:normal}
+.notification-mark-read{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;border:1px solid #1877f2;border-radius:8px;background:transparent;color:#1877f2;padding:7px 10px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s ease,color .15s ease}
+.notification-mark-read:hover{background:#1877f2;color:#fff}
+.notification-mark-read:focus-visible{outline:2px solid #1877f2;outline-offset:2px}
+.dark .notification-mark-read{border-color:#7eb2ff;color:#9cc5ff}
+.dark .notification-mark-read:hover{background:#1877f2;color:#fff}
+@media(max-width:760px){.notification-mark-read{padding:6px 8px;font-size:10px}.notification-mark-read span{display:none}.notification-mark-read svg{width:17px;height:17px}}
 .notification-select{width:18px;height:18px;accent-color:#1877f2;flex:none;cursor:pointer}
 .notification-target-highlight{outline:3px solid #1877f2!important;outline-offset:3px;transition:outline .2s ease}
 .friends-modal-overlay,.welcome-overlay{z-index:10050}

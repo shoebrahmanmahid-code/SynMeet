@@ -38,24 +38,48 @@ function AutoPlayVideo({src, className="post-video", style, controls=true}) {
 function ReelFeedVideo({reel, onVisible}) {
   const videoRef = useRef(null);
   const onVisibleRef = useRef(onVisible);
+  const [soundBlocked, setSoundBlocked] = useState(false);
   onVisibleRef.current = onVisible;
+
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    let active = true;
     const observer = new IntersectionObserver(entries => {
       entries.forEach(entry => {
         if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
-          video.muted = true;
+          // Try audible autoplay first. Browsers may reject it until the user interacts.
+          video.muted = false;
           const promise = video.play();
-          if (promise?.catch) promise.catch(() => {});
+          if (promise?.then) promise.then(() => {
+            if (active) setSoundBlocked(false);
+          }).catch(() => {
+            if (!active) return;
+            video.muted = true;
+            setSoundBlocked(true);
+            video.play().catch(() => {});
+          });
           onVisibleRef.current?.(reel);
-        } else video.pause();
+        } else {
+          video.pause();
+        }
       });
     }, { threshold: [0, 0.35, 0.65, 0.9] });
     observer.observe(video);
-    return () => { observer.disconnect(); video.pause(); };
+    return () => { active = false; observer.disconnect(); video.pause(); };
   }, [reel]);
-  return <video ref={videoRef} src={reel.video_url} className="reel-full-video" autoPlay muted loop playsInline controls preload="metadata"/>;
+
+  const enableSound = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.muted = false;
+    video.play().then(() => setSoundBlocked(false)).catch(() => setSoundBlocked(true));
+  };
+
+  return <div className="reel-video-wrap">
+    <video ref={videoRef} src={reel.video_url} className="reel-full-video" loop playsInline controls preload="metadata" onVolumeChange={e=>{if(!e.currentTarget.muted)setSoundBlocked(false);}}/>
+    {soundBlocked && <button type="button" className="reel-sound-prompt" onClick={enableSound}>Tap to enable sound</button>}
+  </div>;
 }
 
 function AuthModal({mode,setMode,onClose,onSubmit,busy,error,message,name,setName,email,setEmail,password,setPassword}) {

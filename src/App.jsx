@@ -87,7 +87,7 @@ export default function App() {
   const [page,setPage]=useState("Home"),[menuOpen,setMenuOpen]=useState(false),[dark,setDark]=useState(false);
   const [profile,setProfile]=useState(null),[posts,setPosts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
   const [search,setSearch]=useState(""),[people,setPeople]=useState([]),[friends,setFriends]=useState([]),[incoming,setIncoming]=useState([]),[outgoing,setOutgoing]=useState([]),[following,setFollowing]=useState([]);
-  const [viewedProfile,setViewedProfile]=useState(null),[viewedProfileDetails,setViewedProfileDetails]=useState(null),[viewedProfilePosts,setViewedProfilePosts]=useState([]),[viewedProfileLoading,setViewedProfileLoading]=useState(false);
+  const [viewedProfile,setViewedProfile]=useState(null),[viewedProfileDetails,setViewedProfileDetails]=useState(null),[viewedProfilePosts,setViewedProfilePosts]=useState([]),[viewedProfileReels,setViewedProfileReels]=useState([]),[viewedProfileLoading,setViewedProfileLoading]=useState(false);
   const [postText,setPostText]=useState(""),[postFiles,setPostFiles]=useState([]),[posting,setPosting]=useState(false),[audience,setAudience]=useState("public"),[feeling,setFeeling]=useState("");
   const [reactions,setReactions]=useState({}),[comments,setComments]=useState({}),[savedIds,setSavedIds]=useState([]),[notifications,setNotifications]=useState([]);
   const [viewCounts,setViewCounts]=useState({}),[viewedStoryIds,setViewedStoryIds]=useState([]);
@@ -374,22 +374,41 @@ export default function App() {
   const openUserProfile=async id=>{
     if(!id)return;
     if(id===user?.id){go("Profile");return;}
-    setViewedProfileLoading(true);setViewedProfile(null);setViewedProfileDetails(null);setViewedProfilePosts([]);go("UserProfile");
-    const {data:person,error:pe}=await supabase.from("profiles").select("id,full_name,username,avatar_url,cover_url,bio,is_verified,is_private").eq("id",id).maybeSingle();
+    setViewedProfileLoading(true);
+    setViewedProfile(null);setViewedProfileDetails(null);setViewedProfilePosts([]);setViewedProfileReels([]);
+    go("UserProfile");
+
+    // Load only the basic identity first. Private profile details/content are
+    // not requested at all unless the viewer is an accepted friend.
+    const {data:person,error:pe}=await supabase.from("profiles")
+      .select("id,full_name,username,avatar_url,is_verified,is_private")
+      .eq("id",id).maybeSingle();
     if(pe){setError(pe.message);setViewedProfileLoading(false);return;}
     if(!person){setError("This profile could not be found.");setViewedProfileLoading(false);return;}
-    setViewedProfile(person);
+
     const friend=isFriend(id);
-    const [detailsResult,postsResult]=await Promise.all([
+    const privateLocked=!!person.is_private&&!friend;
+    setViewedProfile({...person,cover_url:null,bio:null});
+
+    if(privateLocked){
+      setViewedProfileLoading(false);
+      return;
+    }
+
+    const [detailsResult,postsResult,reelsResult,extraProfileResult]=await Promise.all([
       supabase.from("profile_details").select("location,website,education,work,relationship_status").eq("user_id",id).maybeSingle(),
-      supabase.from("posts").select("*").eq("user_id",id).order("created_at",{ascending:false}).limit(50)
+      supabase.from("posts").select("*").eq("user_id",id).in("audience",friend?["public","friends"]:["public"]).order("created_at",{ascending:false}).limit(50),
+      supabase.from("reels").select("*").eq("user_id",id).order("created_at",{ascending:false}).limit(50),
+      supabase.from("profiles").select("bio,cover_url").eq("id",id).maybeSingle()
     ]);
     if(detailsResult.error)setError(detailsResult.error.message);else setViewedProfileDetails(detailsResult.data||null);
-    if(postsResult.error)setError(postsResult.error.message);
-    else setViewedProfilePosts((postsResult.data||[]).filter(post=>!person.is_private||friend||post.audience==="public").filter(post=>post.audience==="public"||friend&&post.audience==="friends"));
+    if(postsResult.error)setError(postsResult.error.message);else setViewedProfilePosts(postsResult.data||[]);
+    if(reelsResult.error)setError(reelsResult.error.message);else setViewedProfileReels(reelsResult.data||[]);
+    if(extraProfileResult.error)setError(extraProfileResult.error.message);
+    else setViewedProfile(current=>current?{...current,...extraProfileResult.data}:current);
     setViewedProfileLoading(false);
   };
-  const searchPeople=async()=>{if(!search.trim())return;const term=search.trim().replace(/[,%()]/g," ");const {data,error:e}=await supabase.from("profiles").select("id,full_name,username,avatar_url,is_verified,bio,is_private").or(`full_name.ilike.%${term}%,username.ilike.%${term}%`).neq("id",user?.id||"00000000-0000-0000-0000-000000000000").limit(30);if(e)setError(e.message);else setPeople(data||[]);go("Explore");};
+  const searchPeople=async()=>{if(!search.trim())return;const term=search.trim().replace(/[,%()]/g," ");const {data,error:e}=await supabase.from("profiles").select("id,full_name,username,avatar_url,is_verified,is_private").or(`full_name.ilike.%${term}%,username.ilike.%${term}%`).neq("id",user?.id||"00000000-0000-0000-0000-000000000000").limit(30);if(e)setError(e.message);else setPeople(data||[]);go("Explore");};
   const sendFriendRequest=async id=>{
     if(!user){openAuth("login");return;}
     if(!id||id===user.id||isFriend(id))return;
@@ -684,6 +703,9 @@ export default function App() {
       .profile-actions{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
       .profile-card .profile-summary{gap:16px}
       .profile-details p{overflow-wrap:anywhere}
+      .private-account-notice{display:flex;flex-direction:column;align-items:center;text-align:center;padding:34px 20px}
+      .private-account-notice h2{display:flex;align-items:center;gap:9px;margin:0 0 8px;font-size:20px}
+      .private-account-notice p{margin:0;color:var(--muted,#65676b)}
 
       @media (prefers-reduced-motion:reduce) {
         .story-chip.story-unviewed::before,.post-card,.section-card,.composer { animation:none!important; }
@@ -703,18 +725,24 @@ export default function App() {
       {page==="UserProfile"&&<>
         <div className="page-heading"><button className="secondary" onClick={()=>go("Explore")}>← Back</button><h1>Profile</h1></div>
         {viewedProfileLoading?<div className="loading">Loading profile…</div>:viewedProfile&&<>
-          <section className="profile-card"><div className="cover-photo" style={{backgroundImage:viewedProfile.cover_url?`url(${viewedProfile.cover_url})`:undefined}}></div>
+          <section className="profile-card">
+            {!viewedProfile.is_private||isFriend(viewedProfile.id)?<div className="cover-photo" style={{backgroundImage:viewedProfile.cover_url?`url(${viewedProfile.cover_url})`:undefined}}></div>:null}
             <div className="profile-summary"><Avatar size={104} src={viewedProfile.avatar_url} name={viewedProfile.full_name} verified={viewedProfile.is_verified}/>
-              <div className="profile-details"><h2>{viewedProfile.full_name||"SynMeet member"} {viewedProfile.is_verified&&<VerifiedBadge/>}</h2><p>{viewedProfile.username?`@${viewedProfile.username}`:""}</p><p>{viewedProfile.bio||"No bio added."}</p></div>
+              <div className="profile-details"><h2>{viewedProfile.full_name||"SynMeet member"} {viewedProfile.is_verified&&<VerifiedBadge/>}</h2><p>{viewedProfile.username?`@${viewedProfile.username}`:""}</p>
+                {(!viewedProfile.is_private||isFriend(viewedProfile.id))&&<p>{viewedProfile.bio||"No bio added."}</p>}
+              </div>
               <div className="profile-actions"><button className="primary" disabled={isFriend(viewedProfile.id)||outgoing.some(r=>r.receiver_id===viewedProfile.id)} onClick={()=>sendFriendRequest(viewedProfile.id)}>{isFriend(viewedProfile.id)?"Friends":outgoing.some(r=>r.receiver_id===viewedProfile.id)?"Request sent":incoming.some(r=>r.sender_id===viewedProfile.id)?"Accept request":"Add friend"}</button><button className="secondary" onClick={()=>startChat(viewedProfile.id)}>Message</button></div>
             </div>
           </section>
-          {viewedProfileDetails&&<section className="section-card"><h3>About</h3>{viewedProfileDetails.location&&<p><b>Location:</b> {viewedProfileDetails.location}</p>}{viewedProfileDetails.education&&<p><b>Education:</b> {viewedProfileDetails.education}</p>}{viewedProfileDetails.work&&<p><b>Work:</b> {viewedProfileDetails.work}</p>}{viewedProfileDetails.website&&<p><b>Website:</b> <a href={viewedProfileDetails.website} target="_blank" rel="noreferrer">{viewedProfileDetails.website}</a></p>}{viewedProfileDetails.relationship_status&&<p><b>Relationship:</b> {viewedProfileDetails.relationship_status}</p>}</section>}
-          <div className="page-heading"><h2>Posts</h2></div><div className="posts-list">{viewedProfilePosts.map(post=><PostCard key={post.id} post={{...post,author:viewedProfile}}/>)}{!viewedProfilePosts.length&&<div className="empty-state">No public posts to show.</div>}</div>
+          {viewedProfile.is_private&&!isFriend(viewedProfile.id)?<section className="section-card private-account-notice"><h2><Lock size={20}/> This account is private</h2><p>Add this person as a friend to see their posts, Reels and profile details.</p></section>:<>
+            {viewedProfileDetails&&<section className="section-card"><h3>About</h3>{viewedProfileDetails.location&&<p><b>Location:</b> {viewedProfileDetails.location}</p>}{viewedProfileDetails.education&&<p><b>Education:</b> {viewedProfileDetails.education}</p>}{viewedProfileDetails.work&&<p><b>Work:</b> {viewedProfileDetails.work}</p>}{viewedProfileDetails.website&&<p><b>Website:</b> <a href={viewedProfileDetails.website} target="_blank" rel="noreferrer">{viewedProfileDetails.website}</a></p>}{viewedProfileDetails.relationship_status&&<p><b>Relationship:</b> {viewedProfileDetails.relationship_status}</p>}</section>}
+            <div className="page-heading"><h2>Posts</h2></div><div className="posts-list">{viewedProfilePosts.map(post=><PostCard key={post.id} post={{...post,author:viewedProfile}}/>)}{!viewedProfilePosts.length&&<div className="empty-state">No posts to show.</div>}</div>
+            <div className="page-heading"><h2>Reels</h2></div><div className="reels-grid">{viewedProfileReels.map(reel=><button className="reel-grid-tile" key={reel.id} onClick={()=>openReel(reel)}><video src={reel.video_url} muted preload="metadata" playsInline/><span><Play fill="currentColor"/></span></button>)}{!viewedProfileReels.length&&<div className="empty-state">No Reels to show.</div>}</div>
+          </>}
         </>}
       </>}
-      {page==="Friends"&&<><div className="page-heading"><h1>Friends</h1><p>Find people and manage requests.</p></div><div className="section-card"><h3>Friend requests</h3>{incoming.length?incoming.map(r=><div className="person-row" key={r.id}><Avatar name={r.sender?.full_name} src={r.sender?.avatar_url}/><div className="person-info"><b>{r.sender?.full_name||"SynMeet member"}</b><small>@{r.sender?.username||"member"}</small></div><button className="primary" onClick={()=>answerRequest(r.id,"accepted")}>Accept</button><button className="secondary" onClick={()=>answerRequest(r.id,"rejected")}>Reject</button></div>):<p className="muted">No pending requests.</p>}</div><div className="section-card"><h3>People you may know</h3>{people.map(p=><div className="person-row" key={p.id}><button className="profile-link" onClick={()=>openUserProfile(p.id)}><Avatar src={p.avatar_url} name={p.full_name} verified={p.is_verified}/></button><button className="person-info profile-link-text" onClick={()=>openUserProfile(p.id)}><b>{p.full_name} {p.is_verified&&<VerifiedBadge/>}</b><small>@{p.username||"member"}</small></button><button className="primary" disabled={isFriend(p.id)||outgoing.some(r=>r.receiver_id===p.id)} onClick={()=>sendFriendRequest(p.id)}><UserPlus size={15}/> {isFriend(p.id)?"Friends":outgoing.some(r=>r.receiver_id===p.id)?"Request sent":"Add friend"}</button><button className="secondary" onClick={()=>follow(p.id)}>{following.includes(p.id)?"Following":"Follow"}</button><button className="secondary" onClick={()=>startChat(p.id)}>Message</button></div>)}{!people.length&&<p className="muted">Use search above to find people.</p>}</div><div className="section-card"><h3>Your friends</h3>{myFriends.map(f=>{const otherId=f.sender_id===user?.id?f.receiver_id:f.sender_id;return <div className="person-row" key={f.id}><button className="secondary" onClick={()=>openUserProfile(otherId)}>View friend profile</button><span className="muted">{fmt(f.created_at)}</span></div>;})}{!myFriends.length&&<p className="muted">Your accepted friends will appear here.</p>}</div></>}
-      {page==="Explore"&&<><div className="page-heading"><h1>Search & Explore</h1></div><div className="section-card"><h3>People</h3>{people.map(p=><div className="person-row" key={p.id}><Avatar src={p.avatar_url} name={p.full_name} verified={p.is_verified}/><div className="person-info"><b>{p.full_name} {p.is_verified&&<VerifiedBadge/>}</b><small>@{p.username||"member"}</small></div><button className="primary" disabled={isFriend(p.id)||outgoing.some(r=>r.receiver_id===p.id)} onClick={()=>sendFriendRequest(p.id)}>{isFriend(p.id)?"Friends":outgoing.some(r=>r.receiver_id===p.id)?"Request sent":"Add friend"}</button><button className="secondary" onClick={()=>startChat(p.id)}>Message</button><button className="secondary" onClick={()=>block(p.id)}>Block</button></div>)}</div><div className="posts-list">{filteredPosts.map(p=><PostCard key={p.id} post={p}/>)}</div></>}
+      {page==="Friends"&&<><div className="page-heading"><h1>Friends</h1><p>Find people and manage requests.</p></div><div className="section-card"><h3>Friend requests</h3>{incoming.length?incoming.map(r=><div className="person-row" key={r.id}><button className="profile-link" onClick={()=>openUserProfile(r.sender_id)}><Avatar name={r.sender?.full_name} src={r.sender?.avatar_url}/></button><button className="person-info profile-link-text" onClick={()=>openUserProfile(r.sender_id)}><b>{r.sender?.full_name||"SynMeet member"}</b><small>@{r.sender?.username||"member"}</small></button><button className="primary" onClick={()=>answerRequest(r.id,"accepted")}>Accept</button><button className="secondary" onClick={()=>answerRequest(r.id,"rejected")}>Reject</button></div>):<p className="muted">No pending requests.</p>}</div><div className="section-card"><h3>People you may know</h3>{people.map(p=><div className="person-row" key={p.id}><button className="profile-link" onClick={()=>openUserProfile(p.id)}><Avatar src={p.avatar_url} name={p.full_name} verified={p.is_verified}/></button><button className="person-info profile-link-text" onClick={()=>openUserProfile(p.id)}><b>{p.full_name} {p.is_verified&&<VerifiedBadge/>}</b><small>@{p.username||"member"}</small></button><button className="primary" disabled={isFriend(p.id)||outgoing.some(r=>r.receiver_id===p.id)} onClick={()=>sendFriendRequest(p.id)}><UserPlus size={15}/> {isFriend(p.id)?"Friends":outgoing.some(r=>r.receiver_id===p.id)?"Request sent":"Add friend"}</button><button className="secondary" onClick={()=>follow(p.id)}>{following.includes(p.id)?"Following":"Follow"}</button><button className="secondary" onClick={()=>startChat(p.id)}>Message</button></div>)}{!people.length&&<p className="muted">Use search above to find people.</p>}</div><div className="section-card"><h3>Your friends</h3>{myFriends.map(f=>{const otherId=f.sender_id===user?.id?f.receiver_id:f.sender_id;return <div className="person-row" key={f.id}><button className="secondary" onClick={()=>openUserProfile(otherId)}>View friend profile</button><span className="muted">{fmt(f.created_at)}</span></div>;})}{!myFriends.length&&<p className="muted">Your accepted friends will appear here.</p>}</div></>}
+      {page==="Explore"&&<><div className="page-heading"><h1>Search & Explore</h1></div><div className="section-card"><h3>People</h3>{people.map(p=><div className="person-row" key={p.id}><button className="profile-link" onClick={()=>openUserProfile(p.id)}><Avatar src={p.avatar_url} name={p.full_name} verified={p.is_verified}/></button><button className="person-info profile-link-text" onClick={()=>openUserProfile(p.id)}><b>{p.full_name} {p.is_verified&&<VerifiedBadge/>}</b><small>@{p.username||"member"}</small></button><button className="primary" disabled={isFriend(p.id)||outgoing.some(r=>r.receiver_id===p.id)} onClick={()=>sendFriendRequest(p.id)}>{isFriend(p.id)?"Friends":outgoing.some(r=>r.receiver_id===p.id)?"Request sent":"Add friend"}</button><button className="secondary" onClick={()=>startChat(p.id)}>Message</button><button className="secondary" onClick={()=>block(p.id)}>Block</button></div>)}</div><div className="posts-list">{filteredPosts.map(p=><PostCard key={p.id} post={p}/>)}</div></>}
       {page==="Saved"&&<><div className="page-heading"><h1>Saved posts</h1></div><div className="posts-list">{posts.filter(p=>savedIds.includes(p.id)).map(p=><PostCard key={p.id} post={p}/>)}</div>{!savedIds.length&&<div className="empty-state"><Bookmark/><h3>No saved posts yet</h3></div>}</>}
       {page==="Notifications"&&<><div className="page-heading"><h1>Notifications</h1></div><div className="notification-list">{notifications.map(n=><button className={`notification-item ${!n.is_read?"unread":""}`} key={n.id} onClick={()=>markRead(n.id)}><span className="notification-symbol"><Bell/></span><span><strong>{n.message}</strong><small>{fmt(n.created_at)}</small></span>{!n.is_read&&<i>New</i>}</button>)}</div>{!notifications.length&&<div className="empty-state">No notifications yet.</div>}</>}
       {page==="Messages"&&<><div className="page-heading"><h1>Messenger</h1></div><div className="messenger-layout"><aside className="conversation-list">{conversations.map(c=><button className={activeConversation===c.id?"selected":""} key={c.id} onClick={()=>{setActiveConversation(c.id);loadMessages(c.id);}}><Avatar name={c.title||c.other_profile?.full_name} src={c.other_profile?.avatar_url}/><span>{c.title||c.other_profile?.full_name||"Conversation"}</span></button>)}{!conversations.length&&<p className="muted">Start a chat from a person's profile or search results.</p>}</aside><section className="chat-panel">{activeConversation?<><div className="chat-messages">{messages.map(m=><div key={m.id} className={`chat-bubble ${m.sender_id===user?.id?"mine":""}`}>{m.deleted_at?"Message deleted":m.content}<small>{fmt(m.created_at)}</small></div>)}</div><form className="chat-compose" onSubmit={sendMessage}><input value={messageText} onChange={e=>setMessageText(e.target.value)} placeholder="Write a message…"/><button className="primary"><Send size={17}/></button></form></>:<div className="empty-state"><MessageCircle/><h3>Select a conversation</h3><p>Find a person in Search to start chatting.</p></div>}</section></div></>}

@@ -86,7 +86,8 @@ export default function App() {
   const user=session?.user;
   const [page,setPage]=useState("Home"),[menuOpen,setMenuOpen]=useState(false),[dark,setDark]=useState(false);
   const [profile,setProfile]=useState(null),[posts,setPosts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
-  const [search,setSearch]=useState(""),[people,setPeople]=useState([]),[friends,setFriends]=useState([]),[incoming,setIncoming]=useState([]),[following,setFollowing]=useState([]);
+  const [search,setSearch]=useState(""),[people,setPeople]=useState([]),[friends,setFriends]=useState([]),[incoming,setIncoming]=useState([]),[outgoing,setOutgoing]=useState([]),[following,setFollowing]=useState([]);
+  const [viewedProfile,setViewedProfile]=useState(null),[viewedProfileDetails,setViewedProfileDetails]=useState(null),[viewedProfilePosts,setViewedProfilePosts]=useState([]),[viewedProfileLoading,setViewedProfileLoading]=useState(false);
   const [postText,setPostText]=useState(""),[postFiles,setPostFiles]=useState([]),[posting,setPosting]=useState(false),[audience,setAudience]=useState("public"),[feeling,setFeeling]=useState("");
   const [reactions,setReactions]=useState({}),[comments,setComments]=useState({}),[savedIds,setSavedIds]=useState([]),[notifications,setNotifications]=useState([]);
   const [viewCounts,setViewCounts]=useState({}),[viewedStoryIds,setViewedStoryIds]=useState([]);
@@ -218,10 +219,11 @@ export default function App() {
   };
 
   const loadSocial=useCallback(async()=>{
-    if(!user){setFriends([]);setIncoming([]);setFollowing([]);setSavedIds([]);setNotifications([]);return;}
-    const [fr,req,fol,sav,noti,st,rl,gr,mem,storyViewRows]=await Promise.all([
+    if(!user){setFriends([]);setIncoming([]);setOutgoing([]);setFollowing([]);setSavedIds([]);setNotifications([]);return;}
+    const [fr,req,sent,fol,sav,noti,st,rl,gr,mem,storyViewRows]=await Promise.all([
       supabase.from("friend_requests").select("*").or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`).eq("status","accepted"),
       supabase.from("friend_requests").select("*").eq("receiver_id",user.id).eq("status","pending"),
+      supabase.from("friend_requests").select("*").eq("sender_id",user.id).eq("status","pending"),
       supabase.from("follows").select("following_id").eq("follower_id",user.id),
       supabase.from("saved_posts").select("post_id").eq("user_id",user.id),
       supabase.from("notifications").select("*").eq("user_id",user.id).order("created_at",{ascending:false}).limit(50),
@@ -231,12 +233,13 @@ export default function App() {
       supabase.from("group_members").select("group_id,role").eq("user_id",user.id),
       supabase.from("story_views").select("story_id").eq("viewer_id",user.id)
     ]);
-    for(const r of [fr,req,fol,sav,noti,st,rl,gr,mem,storyViewRows])if(r.error)setError(r.error.message);
+    for(const r of [fr,req,sent,fol,sav,noti,st,rl,gr,mem,storyViewRows])if(r.error)setError(r.error.message);
     setViewedStoryIds((storyViewRows.data||[]).map(v=>v.story_id));
     const senderIds=[...new Set((req.data||[]).map(x=>x.sender_id))];let senderMap={};
     if(senderIds.length){const {data:senders,error:se}=await supabase.from("profiles").select("id,full_name,username,avatar_url,is_verified").in("id",senderIds);if(se)setError(se.message);senderMap=Object.fromEntries((senders||[]).map(p=>[p.id,p]));}
     setFriends(fr.data||[]);
     setIncoming((req.data||[]).map(x=>({...x,sender:senderMap[x.sender_id]||{}})));
+    setOutgoing(sent.data||[]);
     setFollowing((fol.data||[]).map(x=>x.following_id));
     setSavedIds((sav.data||[]).map(x=>x.post_id));
     setNotifications(noti.data||[]);
@@ -336,7 +339,8 @@ export default function App() {
       const urls=[];
       for(const f of postFiles)urls.push(await uploadMedia("posts",f));
       const hasVideo=postFiles.some(f=>f.type.startsWith("video/"));
-      const payload={user_id:user.id,content:postText.trim(),image_url:urls[0]||null,media_urls:urls,feeling:feeling||null,audience,post_type:"post",text_background:postBackground||null,text_font:postFont,media_filter:postFilter};
+      const postContent=postText.trim() || (hasVideo ? "🎥 Video" : "📷 Photo");
+      const payload={user_id:user.id,content:postContent,image_url:urls[0]||null,media_urls:urls,feeling:feeling||null,audience,post_type:"post",text_background:postBackground||null,text_font:postFont,media_filter:postFilter};
       const {data,error:e2}=await supabase.from("posts").insert(payload).select("id").single();
       if(e2)throw e2;
       await notifyAudience(hasVideo?"new_video":"new_post",`${displayName} ${hasVideo?"shared a video.":"shared a new post."}`,data.id,audience);
@@ -367,9 +371,69 @@ export default function App() {
   };
   const sharePost=async post=>{const url=`${location.origin}${location.pathname}?post=${post.id}`;try{await navigator.clipboard.writeText(url);alert("Post link copied");}catch{alert(url);}};
 
-  const searchPeople=async()=>{if(!search.trim())return;const {data,error:e}=await supabase.from("profiles").select("id,full_name,username,avatar_url,is_verified,bio").or(`full_name.ilike.%${search.trim()}%,username.ilike.%${search.trim()}%`).neq("id",user?.id||"00000000-0000-0000-0000-000000000000").limit(30);if(e)setError(e.message);else setPeople(data||[]);go("Explore");};
-  const sendFriendRequest=async id=>{if(!user){openAuth("login");return;}const {error:e}=await supabase.from("friend_requests").upsert({sender_id:user.id,receiver_id:id,status:"pending"},{onConflict:"sender_id,receiver_id"});if(e)setError(e.message);else{await notify(id,"friend_request",`${displayName} sent you a friend request.`);loadSocial();}};
-  const answerRequest=async(id,status)=>{const {data,error:e}=await supabase.from("friend_requests").update({status,updated_at:new Date().toISOString()}).eq("id",id).select().single();if(e)setError(e.message);else{if(status==="accepted")await notify(data.sender_id,"friend_accepted",`${displayName} accepted your friend request.`);loadSocial();}};
+  const openUserProfile=async id=>{
+    if(!id)return;
+    if(id===user?.id){go("Profile");return;}
+    setViewedProfileLoading(true);setViewedProfile(null);setViewedProfileDetails(null);setViewedProfilePosts([]);go("UserProfile");
+    const {data:person,error:pe}=await supabase.from("profiles").select("id,full_name,username,avatar_url,cover_url,bio,is_verified,is_private").eq("id",id).maybeSingle();
+    if(pe){setError(pe.message);setViewedProfileLoading(false);return;}
+    if(!person){setError("This profile could not be found.");setViewedProfileLoading(false);return;}
+    setViewedProfile(person);
+    const friend=isFriend(id);
+    const [detailsResult,postsResult]=await Promise.all([
+      supabase.from("profile_details").select("location,website,education,work,relationship_status").eq("user_id",id).maybeSingle(),
+      supabase.from("posts").select("*").eq("user_id",id).order("created_at",{ascending:false}).limit(50)
+    ]);
+    if(detailsResult.error)setError(detailsResult.error.message);else setViewedProfileDetails(detailsResult.data||null);
+    if(postsResult.error)setError(postsResult.error.message);
+    else setViewedProfilePosts((postsResult.data||[]).filter(post=>!person.is_private||friend||post.audience==="public").filter(post=>post.audience==="public"||friend&&post.audience==="friends"));
+    setViewedProfileLoading(false);
+  };
+  const searchPeople=async()=>{if(!search.trim())return;const term=search.trim().replace(/[,%()]/g," ");const {data,error:e}=await supabase.from("profiles").select("id,full_name,username,avatar_url,is_verified,bio,is_private").or(`full_name.ilike.%${term}%,username.ilike.%${term}%`).neq("id",user?.id||"00000000-0000-0000-0000-000000000000").limit(30);if(e)setError(e.message);else setPeople(data||[]);go("Explore");};
+  const sendFriendRequest=async id=>{
+    if(!user){openAuth("login");return;}
+    if(!id||id===user.id||isFriend(id))return;
+    setError("");
+    try{
+      const reverse=incoming.find(r=>r.sender_id===id);
+      if(reverse){await answerRequest(reverse.id,"accepted");return;}
+      const {data:existing,error:lookupError}=await supabase.from("friend_requests")
+        .select("id,sender_id,receiver_id,status")
+        .or(`and(sender_id.eq.${user.id},receiver_id.eq.${id}),and(sender_id.eq.${id},receiver_id.eq.${user.id})`)
+        .limit(1);
+      if(lookupError)throw lookupError;
+      if(existing?.length){
+        const row=existing[0];
+        if(row.status==="accepted"){await loadSocial();return;}
+        if(row.status==="pending"&&row.sender_id===user.id){await loadSocial();return;}
+        if(row.status==="pending"&&row.receiver_id===user.id){
+          const {data:accepted,error:acceptError}=await supabase.from("friend_requests")
+            .update({status:"accepted",updated_at:new Date().toISOString()}).eq("id",row.id).select().single();
+          if(acceptError)throw acceptError;
+          await notify(accepted.sender_id,"friend_accepted",`${displayName} accepted your friend request.`);
+          await loadSocial();return;
+        }
+        // Re-open a previously rejected request, preserving the one-row-per-pair rule.
+        const {data:reopened,error:reopenError}=await supabase.from("friend_requests")
+          .update({sender_id:user.id,receiver_id:id,status:"pending",updated_at:new Date().toISOString()})
+          .eq("id",row.id).select().single();
+        if(reopenError)throw reopenError;
+        await notify(id,"friend_request",`${displayName} sent you a friend request.`);
+        await loadSocial();return;
+      }
+      const {data:insert,error:insertError}=await supabase.from("friend_requests")
+        .insert({sender_id:user.id,receiver_id:id,status:"pending"}).select().single();
+      if(insertError)throw insertError;
+      setOutgoing(rows=>[...rows.filter(r=>r.receiver_id!==id),insert]);
+      await notify(id,"friend_request",`${displayName} sent you a friend request.`);
+      await loadSocial();
+    }catch(err){setError(`Friend request failed: ${err.message}`);}
+  };
+  const answerRequest=async(id,status)=>{
+    const {data,error:e}=await supabase.from("friend_requests").update({status,updated_at:new Date().toISOString()}).eq("id",id).select().single();
+    if(e)setError(`Could not ${status==="accepted"?"accept":"update"} friend request: ${e.message}`);
+    else{if(status==="accepted")await notify(data.sender_id,"friend_accepted",`${displayName} accepted your friend request.`);await loadSocial();}
+  };
   const follow=async id=>{if(!user){openAuth("login");return;}const yes=following.includes(id);const r=yes?await supabase.from("follows").delete().eq("follower_id",user.id).eq("following_id",id):await supabase.from("follows").insert({follower_id:user.id,following_id:id});if(r.error)setError(r.error.message);else loadSocial();};
   const block=async id=>{if(!user){openAuth("login");return;}const {error:e}=await supabase.from("user_blocks").insert({blocker_id:user.id,blocked_id:id});if(e)setError(e.message);else alert("Account blocked.");};
 
@@ -476,7 +540,7 @@ export default function App() {
       observer.observe(node);
       return()=>observer.disconnect();
     },[post.id]);const [editText,setEditText]=useState(post.content||"");const [showComments,setShowComments]=useState(false);const author=post.author||{};const mine=reactions[post.id];const list=comments[post.id]||[];const media=post.media_urls?.length?post.media_urls:(post.image_url?[post.image_url]:[]);
-    return <article ref={postArticleRef} className="post-card"><header className="post-head"><Avatar src={author.avatar_url} name={author.full_name} verified={author.is_verified}/><div className="post-author"><strong>{author.full_name||"SynMeet member"} {author.is_verified&&<VerifiedBadge/>}</strong><span>{author.username?`@${author.username} · `:""}{fmt(post.created_at)} · {post.audience||"public"}</span></div>
+    return <article ref={postArticleRef} className="post-card"><header className="post-head"><button className="profile-link" onClick={()=>openUserProfile(post.user_id)}><Avatar src={author.avatar_url} name={author.full_name} verified={author.is_verified}/></button><button className="post-author profile-link-text" onClick={()=>openUserProfile(post.user_id)}><strong>{author.full_name||"SynMeet member"} {author.is_verified&&<VerifiedBadge/>}</strong><span>{author.username?`@${author.username} · `:""}{fmt(post.created_at)} · {post.audience||"public"}</span></button>
       {post.user_id===user?.id&&<div className="post-menu-wrap"><button className="icon-btn" onClick={()=>setEditing(v=>!v)}><MoreHorizontal/></button>{editing&&<div className="post-menu"><button onClick={()=>setEditing("edit")}><Edit3 size={15}/> Edit</button><button className="danger-text" onClick={()=>deletePost(post.id)}><Trash2 size={15}/> Delete</button></div>}</div>}</header>
       {editing==="edit"&&<div className="edit-inline"><textarea value={editText} onChange={e=>setEditText(e.target.value)}/><button className="primary" onClick={()=>{editPost(post.id,editText);setEditing(false);}}>Save</button></div>}
       {post.content&&<p className={`post-text text-font-${post.text_font||"clean"}`} style={post.text_background?{background:post.text_background,color:"#fff",padding:"24px 16px",borderRadius:12,textAlign:"center",fontSize:24,fontWeight:700,minHeight:110,display:"grid",placeItems:"center"}:undefined}>{post.content}</p>}{post.feeling&&<p className="muted small">Feeling {post.feeling}</p>}
@@ -523,8 +587,8 @@ export default function App() {
             observer.observe(node);
           }}>
             <header className="post-head">
-              <Avatar src={item.author?.avatar_url} name={item.author?.full_name} verified={item.author?.is_verified}/>
-              <div className="post-author"><strong>{item.author?.full_name||"SynMeet member"} {item.author?.is_verified&&<VerifiedBadge/>}</strong><span>{item.author?.username?`@${item.author.username} · `:""}{fmt(item.created_at)} · Reel</span></div>
+              <button className="profile-link" onClick={()=>openUserProfile(item.user_id)}><Avatar src={item.author?.avatar_url} name={item.author?.full_name} verified={item.author?.is_verified}/></button>
+              <button className="post-author profile-link-text" onClick={()=>openUserProfile(item.user_id)}><strong>{item.author?.full_name||"SynMeet member"} {item.author?.is_verified&&<VerifiedBadge/>}</strong><span>{item.author?.username?`@${item.author.username} · `:""}{fmt(item.created_at)} · Reel</span></button>
             </header>
             {item.caption&&<p className="post-text">{item.caption}</p>}
             <button type="button" className="reel-feed-preview" onClick={()=>openReel(item)} aria-label="Open this Reel">
@@ -614,6 +678,13 @@ export default function App() {
       @keyframes synmeet-story-border { to { --story-angle:360deg; } }
       .post-card, .section-card, .composer { animation:synmeet-fade-up .32s ease both; }
       .view-count { color:var(--muted,#65676b); font-size:12px; white-space:nowrap; }
+      .profile-link,.profile-link-text{border:0;background:transparent;color:inherit;padding:0;cursor:pointer;text-align:left}
+      .profile-link{display:inline-flex;flex:0 0 auto}
+      .profile-link-text{display:flex;flex-direction:column;gap:3px;min-width:0}
+      .profile-actions{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+      .profile-card .profile-summary{gap:16px}
+      .profile-details p{overflow-wrap:anywhere}
+
       @media (prefers-reduced-motion:reduce) {
         .story-chip.story-unviewed::before,.post-card,.section-card,.composer { animation:none!important; }
       }
@@ -629,8 +700,21 @@ export default function App() {
       {page==="Profile"&&<><div className="page-heading"><h1>My Profile</h1></div><section className="profile-card"><div className="cover-photo" style={{backgroundImage:profile?.cover_url?`url(${profile.cover_url})`:undefined}}><button className="cover-change" onClick={()=>coverInput.current?.click()}><Camera size={16}/> Change cover</button><input ref={coverInput} hidden type="file" accept="image/*" onChange={e=>uploadProfile("cover",e.target.files?.[0])}/></div><div className="profile-summary"><div className="profile-avatar-wrap"><Avatar size={104} src={profile?.avatar_url} name={displayName} verified={profile?.is_verified}/><button onClick={()=>avatarInput.current?.click()}><Camera size={16}/></button><input ref={avatarInput} hidden type="file" accept="image/*" onChange={e=>uploadProfile("avatar",e.target.files?.[0])}/></div><div className="profile-details"><h2>{displayName} {profile?.is_verified&&<><VerifiedBadge/> <span>Verified</span></>}</h2><p>{profile?.username?`@${profile.username}`:"Username not set"}</p><p>{profile?.bio||"Add a bio to your profile."}</p></div><button className="secondary edit-profile" onClick={()=>setProfileEdit(v=>!v)}><Edit3 size={16}/> Edit profile</button></div></section>
         {profileEdit&&<form className="edit-profile-form" onSubmit={saveProfile}><label>Full name<input value={profileName} onChange={e=>setProfileName(e.target.value)} required/></label><label>Username<input value={username} onChange={e=>setUsername(e.target.value)}/></label><label>Bio<textarea value={bio} onChange={e=>setBio(e.target.value)}/></label><label className="inline-check"><input type="checkbox" checked={privacy} onChange={e=>setPrivacy(e.target.checked)}/> Private profile</label><button className="primary"><Save size={16}/> Save profile</button></form>}
         <div className="profile-tabs"><button className="active">Posts</button><button onClick={()=>go("Friends")}>Friends ({myFriends.length})</button><button onClick={()=>go("Saved")}>Saved</button></div><div className="posts-list">{posts.filter(p=>p.user_id===user?.id).map(p=><PostCard key={p.id} post={p}/>)}</div></>}
-      {page==="Friends"&&<><div className="page-heading"><h1>Friends</h1><p>Find people and manage requests.</p></div><div className="section-card"><h3>Friend requests</h3>{incoming.length?incoming.map(r=><div className="person-row" key={r.id}><Avatar name={r.sender?.full_name} src={r.sender?.avatar_url}/><div className="person-info"><b>{r.sender?.full_name||"SynMeet member"}</b><small>@{r.sender?.username||"member"}</small></div><button className="primary" onClick={()=>answerRequest(r.id,"accepted")}>Accept</button><button className="secondary" onClick={()=>answerRequest(r.id,"rejected")}>Reject</button></div>):<p className="muted">No pending requests.</p>}</div><div className="section-card"><h3>People you may know</h3>{people.map(p=><div className="person-row" key={p.id}><Avatar src={p.avatar_url} name={p.full_name} verified={p.is_verified}/><div className="person-info"><b>{p.full_name} {p.is_verified&&<VerifiedBadge/>}</b><small>@{p.username||"member"}</small></div><button className="primary" onClick={()=>sendFriendRequest(p.id)}><UserPlus size={15}/> Add friend</button><button className="secondary" onClick={()=>follow(p.id)}>{following.includes(p.id)?"Following":"Follow"}</button><button className="secondary" onClick={()=>startChat(p.id)}>Message</button></div>)}{!people.length&&<p className="muted">Use search above to find people.</p>}</div><div className="section-card"><h3>Your friends</h3>{myFriends.map(f=><div className="person-row" key={f.id}><span>Friend connection</span><span className="muted">{fmt(f.created_at)}</span></div>)}{!myFriends.length&&<p className="muted">Your accepted friends will appear here.</p>}</div></>}
-      {page==="Explore"&&<><div className="page-heading"><h1>Search & Explore</h1></div><div className="section-card"><h3>People</h3>{people.map(p=><div className="person-row" key={p.id}><Avatar src={p.avatar_url} name={p.full_name} verified={p.is_verified}/><div className="person-info"><b>{p.full_name} {p.is_verified&&<VerifiedBadge/>}</b><small>@{p.username||"member"}</small></div><button className="primary" onClick={()=>sendFriendRequest(p.id)}>Add friend</button><button className="secondary" onClick={()=>startChat(p.id)}>Message</button><button className="secondary" onClick={()=>block(p.id)}>Block</button></div>)}</div><div className="posts-list">{filteredPosts.map(p=><PostCard key={p.id} post={p}/>)}</div></>}
+      {page==="UserProfile"&&<>
+        <div className="page-heading"><button className="secondary" onClick={()=>go("Explore")}>← Back</button><h1>Profile</h1></div>
+        {viewedProfileLoading?<div className="loading">Loading profile…</div>:viewedProfile&&<>
+          <section className="profile-card"><div className="cover-photo" style={{backgroundImage:viewedProfile.cover_url?`url(${viewedProfile.cover_url})`:undefined}}></div>
+            <div className="profile-summary"><Avatar size={104} src={viewedProfile.avatar_url} name={viewedProfile.full_name} verified={viewedProfile.is_verified}/>
+              <div className="profile-details"><h2>{viewedProfile.full_name||"SynMeet member"} {viewedProfile.is_verified&&<VerifiedBadge/>}</h2><p>{viewedProfile.username?`@${viewedProfile.username}`:""}</p><p>{viewedProfile.bio||"No bio added."}</p></div>
+              <div className="profile-actions"><button className="primary" disabled={isFriend(viewedProfile.id)||outgoing.some(r=>r.receiver_id===viewedProfile.id)} onClick={()=>sendFriendRequest(viewedProfile.id)}>{isFriend(viewedProfile.id)?"Friends":outgoing.some(r=>r.receiver_id===viewedProfile.id)?"Request sent":incoming.some(r=>r.sender_id===viewedProfile.id)?"Accept request":"Add friend"}</button><button className="secondary" onClick={()=>startChat(viewedProfile.id)}>Message</button></div>
+            </div>
+          </section>
+          {viewedProfileDetails&&<section className="section-card"><h3>About</h3>{viewedProfileDetails.location&&<p><b>Location:</b> {viewedProfileDetails.location}</p>}{viewedProfileDetails.education&&<p><b>Education:</b> {viewedProfileDetails.education}</p>}{viewedProfileDetails.work&&<p><b>Work:</b> {viewedProfileDetails.work}</p>}{viewedProfileDetails.website&&<p><b>Website:</b> <a href={viewedProfileDetails.website} target="_blank" rel="noreferrer">{viewedProfileDetails.website}</a></p>}{viewedProfileDetails.relationship_status&&<p><b>Relationship:</b> {viewedProfileDetails.relationship_status}</p>}</section>}
+          <div className="page-heading"><h2>Posts</h2></div><div className="posts-list">{viewedProfilePosts.map(post=><PostCard key={post.id} post={{...post,author:viewedProfile}}/>)}{!viewedProfilePosts.length&&<div className="empty-state">No public posts to show.</div>}</div>
+        </>}
+      </>}
+      {page==="Friends"&&<><div className="page-heading"><h1>Friends</h1><p>Find people and manage requests.</p></div><div className="section-card"><h3>Friend requests</h3>{incoming.length?incoming.map(r=><div className="person-row" key={r.id}><Avatar name={r.sender?.full_name} src={r.sender?.avatar_url}/><div className="person-info"><b>{r.sender?.full_name||"SynMeet member"}</b><small>@{r.sender?.username||"member"}</small></div><button className="primary" onClick={()=>answerRequest(r.id,"accepted")}>Accept</button><button className="secondary" onClick={()=>answerRequest(r.id,"rejected")}>Reject</button></div>):<p className="muted">No pending requests.</p>}</div><div className="section-card"><h3>People you may know</h3>{people.map(p=><div className="person-row" key={p.id}><button className="profile-link" onClick={()=>openUserProfile(p.id)}><Avatar src={p.avatar_url} name={p.full_name} verified={p.is_verified}/></button><button className="person-info profile-link-text" onClick={()=>openUserProfile(p.id)}><b>{p.full_name} {p.is_verified&&<VerifiedBadge/>}</b><small>@{p.username||"member"}</small></button><button className="primary" disabled={isFriend(p.id)||outgoing.some(r=>r.receiver_id===p.id)} onClick={()=>sendFriendRequest(p.id)}><UserPlus size={15}/> {isFriend(p.id)?"Friends":outgoing.some(r=>r.receiver_id===p.id)?"Request sent":"Add friend"}</button><button className="secondary" onClick={()=>follow(p.id)}>{following.includes(p.id)?"Following":"Follow"}</button><button className="secondary" onClick={()=>startChat(p.id)}>Message</button></div>)}{!people.length&&<p className="muted">Use search above to find people.</p>}</div><div className="section-card"><h3>Your friends</h3>{myFriends.map(f=>{const otherId=f.sender_id===user?.id?f.receiver_id:f.sender_id;return <div className="person-row" key={f.id}><button className="secondary" onClick={()=>openUserProfile(otherId)}>View friend profile</button><span className="muted">{fmt(f.created_at)}</span></div>;})}{!myFriends.length&&<p className="muted">Your accepted friends will appear here.</p>}</div></>}
+      {page==="Explore"&&<><div className="page-heading"><h1>Search & Explore</h1></div><div className="section-card"><h3>People</h3>{people.map(p=><div className="person-row" key={p.id}><Avatar src={p.avatar_url} name={p.full_name} verified={p.is_verified}/><div className="person-info"><b>{p.full_name} {p.is_verified&&<VerifiedBadge/>}</b><small>@{p.username||"member"}</small></div><button className="primary" disabled={isFriend(p.id)||outgoing.some(r=>r.receiver_id===p.id)} onClick={()=>sendFriendRequest(p.id)}>{isFriend(p.id)?"Friends":outgoing.some(r=>r.receiver_id===p.id)?"Request sent":"Add friend"}</button><button className="secondary" onClick={()=>startChat(p.id)}>Message</button><button className="secondary" onClick={()=>block(p.id)}>Block</button></div>)}</div><div className="posts-list">{filteredPosts.map(p=><PostCard key={p.id} post={p}/>)}</div></>}
       {page==="Saved"&&<><div className="page-heading"><h1>Saved posts</h1></div><div className="posts-list">{posts.filter(p=>savedIds.includes(p.id)).map(p=><PostCard key={p.id} post={p}/>)}</div>{!savedIds.length&&<div className="empty-state"><Bookmark/><h3>No saved posts yet</h3></div>}</>}
       {page==="Notifications"&&<><div className="page-heading"><h1>Notifications</h1></div><div className="notification-list">{notifications.map(n=><button className={`notification-item ${!n.is_read?"unread":""}`} key={n.id} onClick={()=>markRead(n.id)}><span className="notification-symbol"><Bell/></span><span><strong>{n.message}</strong><small>{fmt(n.created_at)}</small></span>{!n.is_read&&<i>New</i>}</button>)}</div>{!notifications.length&&<div className="empty-state">No notifications yet.</div>}</>}
       {page==="Messages"&&<><div className="page-heading"><h1>Messenger</h1></div><div className="messenger-layout"><aside className="conversation-list">{conversations.map(c=><button className={activeConversation===c.id?"selected":""} key={c.id} onClick={()=>{setActiveConversation(c.id);loadMessages(c.id);}}><Avatar name={c.title||c.other_profile?.full_name} src={c.other_profile?.avatar_url}/><span>{c.title||c.other_profile?.full_name||"Conversation"}</span></button>)}{!conversations.length&&<p className="muted">Start a chat from a person's profile or search results.</p>}</aside><section className="chat-panel">{activeConversation?<><div className="chat-messages">{messages.map(m=><div key={m.id} className={`chat-bubble ${m.sender_id===user?.id?"mine":""}`}>{m.deleted_at?"Message deleted":m.content}<small>{fmt(m.created_at)}</small></div>)}</div><form className="chat-compose" onSubmit={sendMessage}><input value={messageText} onChange={e=>setMessageText(e.target.value)} placeholder="Write a message…"/><button className="primary"><Send size={17}/></button></form></>:<div className="empty-state"><MessageCircle/><h3>Select a conversation</h3><p>Find a person in Search to start chatting.</p></div>}</section></div></>}

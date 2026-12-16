@@ -109,6 +109,8 @@ export default function App() {
   const [shareTarget,setShareTarget]=useState(null),[shareRecipients,setShareRecipients]=useState([]),[shareSending,setShareSending]=useState(false);
   const user=session?.user;
   const [page,setPage]=useState("Home"),[menuOpen,setMenuOpen]=useState(false),[dark,setDark]=useState(false);
+  // Keep a randomized feed order for this page load; a browser refresh creates a new order.
+  const [feedShuffleSeed]=useState(()=>Math.random().toString(36).slice(2));
   const [selectedUser,setSelectedUser]=useState(null),[selectedUserPosts,setSelectedUserPosts]=useState([]),[selectedUserReels,setSelectedUserReels]=useState([]),[selectedRelationship,setSelectedRelationship]=useState(null),[addMenuOpen,setAddMenuOpen]=useState(false);
   const [profile,setProfile]=useState(null),[posts,setPosts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
   const [search,setSearch]=useState(""),[people,setPeople]=useState([]),[friends,setFriends]=useState([]),[friendProfiles,setFriendProfiles]=useState({}),[incoming,setIncoming]=useState([]),[outgoing,setOutgoing]=useState([]),[following,setFollowing]=useState([]);
@@ -657,7 +659,17 @@ export default function App() {
         const timeline=[
           ...filteredPosts.filter(p=>p.post_type!=="reel").map(p=>({...p,feedKind:"post"})),
           ...reels.map(r=>({...r,feedKind:"reel"}))
-        ].sort((a,b)=>{const score=item=>{const age=Math.max(0,(Date.now()-new Date(item.created_at).getTime())/3600000);const connection=item.user_id===user?.id?3:isFriend(item.user_id)?2:following.includes(item.user_id)?1:0;return connection*24+Math.max(0,72-age);};return score(b)-score(a)||new Date(b.created_at)-new Date(a.created_at);});
+        ].sort((a,b)=>{
+          // Deterministic shuffle for this page session: stable during re-renders,
+          // different after a full browser refresh. Mixes posts and reels together.
+          const shuffleKey=item=>{
+            const value=`${feedShuffleSeed}:${item.feedKind}:${item.id}`;
+            let hash=2166136261;
+            for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
+            return hash>>>0;
+          };
+          return shuffleKey(a)-shuffleKey(b);
+        });
         return timeline.map(item=>item.feedKind==="reel"?
           <article className="post-card reel-feed-card" key={`reel-${item.id}`}>
             <header className="post-head">

@@ -4,7 +4,8 @@ import {
   Video, Menu, Settings, Compass, Heart, Bookmark, Clock, MoreHorizontal,
   UserRound, X, Send, Share2, Trash2, Edit3, Save, Camera, Sun, Moon,
   LogOut, Smile, Check, Paperclip, ShieldCheck, UserPlus, MessageSquare,
-  UsersRound, Lock, Globe, ChevronDown
+  UsersRound, Lock, Globe, ChevronDown, BadgeCheck, Download, Languages, Crown, BarChart3,
+  Rocket, Sparkles, XCircle, UserCheck, SendHorizontal, Eye
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import synmeetMark from "./assets/hero.png";
@@ -15,76 +16,56 @@ const NAV = [
   ["Groups", UsersRound], ["Saved", Bookmark], ["Memories", Clock], ["Settings", Settings]
 ];
 const REACTIONS = ["like", "love", "care", "haha", "wow", "sad", "angry"];
+// Broad Unicode emoji inventory, rendered in a scrollable picker.
+const ALL_CHAT_EMOJIS = (() => {
+  const out=[]; const pict=/\p{Extended_Pictographic}/u;
+  for(let cp=0x2300;cp<=0x27ff;cp++){const ch=String.fromCodePoint(cp);if(pict.test(ch))out.push(ch+"\uFE0F");}
+  for(let cp=0x1f000;cp<=0x1faff;cp++){const ch=String.fromCodePoint(cp);if(pict.test(ch))out.push(ch);}
+  for(let cp=0x1f1e6;cp<=0x1f1ff;cp++)for(let cp2=0x1f1e6;cp2<=0x1f1ff;cp2++)out.push(String.fromCodePoint(cp,cp2));
+  const modifierBases=out.filter(e=>{const cp=e.codePointAt(0);return (cp>=0x1f44a&&cp<=0x1f450)||(cp>=0x1f466&&cp<=0x1f487)||(cp>=0x1f590&&cp<=0x1f596)||(cp>=0x1f645&&cp<=0x1f64f)||(cp>=0x1f6a3&&cp<=0x1f6b6)||(cp>=0x1f90c&&cp<=0x1f93a)||(cp>=0x1f9b5&&cp<=0x1f9bb)||(cp>=0x1f9cd&&cp<=0x1f9dd);});
+  for(const base of modifierBases)for(let tone=0x1f3fb;tone<=0x1f3ff;tone++)out.push(base+String.fromCodePoint(tone));
+  out.push("👨‍👩‍👧‍👦","👨‍👩‍👦","👩‍👩‍👧","👨‍👨‍👦","🧑‍🤝‍🧑","👩‍❤️‍👨","👨‍❤️‍👨","👩‍❤️‍👩","🏳️‍🌈","🏳️‍⚧️");
+  return [...new Set(out)];
+})();
+const EMOJI_CATEGORIES = (() => {
+  const first = e => e.codePointAt(0) || 0;
+  const ranges = (emoji, ranges) => emoji.filter(e => { const cp=first(e); return ranges.some(([a,b])=>cp>=a&&cp<=b); });
+  const used = new Set();
+  const take = (name, items) => { const clean=[...new Set(items)].filter(e=>!used.has(e)); clean.forEach(e=>used.add(e)); return {name,items:clean}; };
+  const people = ranges(ALL_CHAT_EMOJIS,[[0x1f600,0x1f64f],[0x1f466,0x1f487],[0x1f90c,0x1f93a],[0x1f9b0,0x1f9b3],[0x1f9d1,0x1f9dd]]);
+  const food = ranges(ALL_CHAT_EMOJIS,[[0x1f32d,0x1f37f],[0x1f950,0x1f96f],[0x1f9c0,0x1f9cb],[0x1fad0,0x1fad9]]);
+  const plants = ranges(ALL_CHAT_EMOJIS,[[0x1f330,0x1f343],[0x1f490,0x1f4a9],[0x1fabb,0x1fabc]]);
+  const animals = ranges(ALL_CHAT_EMOJIS,[[0x1f400,0x1f43f],[0x1f980,0x1f9ae],[0x1fab0,0x1faba]]);
+  const travel = ranges(ALL_CHAT_EMOJIS,[[0x1f680,0x1f6ff],[0x1f3d0,0x1f3f0],[0x1f5fb,0x1f5ff]]);
+  const activities = ranges(ALL_CHAT_EMOJIS,[[0x1f3a0,0x1f3cf],[0x1f3f0,0x1f3ff],[0x1f947,0x1f94f]]);
+  const objects = ranges(ALL_CHAT_EMOJIS,[[0x1f4a0,0x1f5fa],[0x1f9e0,0x1f9ff],[0x1fa70,0x1faff]]);
+  const symbols = ranges(ALL_CHAT_EMOJIS,[[0x2300,0x27ff],[0x1f170,0x1f251]]);
+  const flags = ranges(ALL_CHAT_EMOJIS,[[0x1f1e6,0x1f1ff]]);
+  return [take('Faces & people',people),take('Food & drink',food),take('Nature',plants),take('Animals',animals),take('Travel & places',travel),take('Activities',activities),take('Objects',objects),take('Symbols',symbols),take('Flags',flags),take('More emojis',ALL_CHAT_EMOJIS)];
+})();
 const REACTION_ICON = {like:"👍",love:"❤️",care:"🥰",haha:"😂",wow:"😮",sad:"😢",angry:"😡"};
-const fmt = d => d ? new Date(d).toLocaleString([], {dateStyle:"medium",timeStyle:"short"}) : "";
+const fmt = d => {
+  if(!d) return "";
+  const date=new Date(d), now=new Date(), diff=Math.max(0,now-date), mins=Math.floor(diff/60000);
+  const time=date.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+  const sameDay=date.toDateString()===now.toDateString();
+  const yesterday=new Date(now);yesterday.setDate(now.getDate()-1);
+  if(diff<60000)return "Just now";
+  if(mins<60)return `${mins} min ago`;
+  if(sameDay)return `Today at ${time}`;
+  if(date.toDateString()===yesterday.toDateString())return `Yesterday at ${time}`;
+  return date.toLocaleDateString([], {month:"short",day:"numeric",year:date.getFullYear()===now.getFullYear()?undefined:"numeric"})+` at ${time}`;
+};
 const initials = n => (n || "SynMeet").trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
 
-function VerifiedBadge({size=16}) {
-  return <svg aria-label="Verified" role="img" width={size} height={size} viewBox="0 0 24 24" style={{display:"inline-block",verticalAlign:"-3px",flexShrink:0}}>
-    <path fill="#1877F2" d="M12 1.5l2.25 1.65 2.78-.18 1.2 2.52 2.52 1.2-.18 2.78L22.2 12l-1.63 2.25.18 2.78-2.52 1.2-1.2 2.52-2.78-.18L12 22.2l-2.25-1.63-2.78.18-1.2-2.52-2.52-1.2.18-2.78L1.8 12l1.63-2.25-.18-2.78 2.52-1.2 1.2-2.52 2.78.18z"/>
-    <path d="m7.4 12.2 3 3 6.3-6.4" fill="none" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"/>
-  </svg>;
-}
 function Avatar({src,name,size=42,verified=false}) {
   return <div className="avatar" style={{width:size,height:size,minWidth:size,position:"relative"}}>
     {src ? <img src={src} alt=""/> : <span>{initials(name)}</span>}
-    {verified && <span title="Verified" style={{position:"absolute",right:-3,bottom:-3,background:"#fff",borderRadius:"50%",width:Math.max(17,size*.34),height:Math.max(17,size*.34),display:"grid",placeItems:"center"}}><VerifiedBadge size={Math.max(13,size*.29)}/></span>}
   </div>;
 }
-function AutoPlayVideo({src, className="post-video", style, controls=true}) {
-  return <video src={src} controls={controls} playsInline preload="metadata" className={className} style={style}/>;
-}
-
-function ReelFeedVideo({reel, onVisible}) {
-  const videoRef = useRef(null);
-  const onVisibleRef = useRef(onVisible);
-  const [soundBlocked, setSoundBlocked] = useState(false);
-  onVisibleRef.current = onVisible;
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    let active = true;
-    const observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
-          // Try audible autoplay first. Browsers may reject it until the user interacts.
-          video.muted = false;
-          const promise = video.play();
-          if (promise?.then) promise.then(() => {
-            if (active) setSoundBlocked(false);
-          }).catch(() => {
-            if (!active) return;
-            video.muted = true;
-            setSoundBlocked(true);
-            video.play().catch(() => {});
-          });
-          onVisibleRef.current?.(reel);
-        } else {
-          video.pause();
-        }
-      });
-    }, { threshold: [0, 0.35, 0.65, 0.9] });
-    observer.observe(video);
-    return () => { active = false; observer.disconnect(); video.pause(); };
-  }, [reel]);
-
-  const enableSound = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    video.muted = false;
-    video.play().then(() => setSoundBlocked(false)).catch(() => setSoundBlocked(true));
-  };
-
-  return <div className="reel-video-wrap">
-    <video ref={videoRef} src={reel.video_url} className="reel-full-video" loop playsInline controls preload="metadata" onVolumeChange={e=>{if(!e.currentTarget.muted)setSoundBlocked(false);}}/>
-    {soundBlocked && <button type="button" className="reel-sound-prompt" onClick={enableSound}>Tap to enable sound</button>}
-  </div>;
-}
-
-function AuthModal({mode,setMode,onClose,onSubmit,busy,error,message,name,setName,email,setEmail,password,setPassword}) {
-  return <div className="overlay" onMouseDown={e=>e.target===e.currentTarget&&onClose()}><section className="auth-modal">
-    <button className="modal-x" onClick={onClose}><X/></button><div className="auth-logo">S</div>
+function AuthModal({mode,setMode,onClose,onSubmit,busy,error,message,name,setName,email,setEmail,password,setPassword,locked=false}) {
+  return <div className="overlay auth-required-overlay" onMouseDown={e=>!locked&&e.target===e.currentTarget&&onClose()}><section className="auth-modal">
+    {!locked&&<button className="modal-x" onClick={onClose}><X/></button>}<div className="auth-hero"><img src={synmeetLogo} alt="SynMeet logo"/><span>Connect with SynMeet</span><small>Meet people. Share moments. Stay connected.</small></div>
     <h2>{mode==="signup"?"Create your SynMeet account":"Welcome back"}</h2><p className="muted">{mode==="signup"?"Join your community.":"Sign in to continue."}</p>
     <form onSubmit={onSubmit}>{mode==="signup"&&<label>Full name<input value={name} onChange={e=>setName(e.target.value)} required maxLength={60}/></label>}
       <label>Email<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/></label>
@@ -95,40 +76,85 @@ function AuthModal({mode,setMode,onClose,onSubmit,busy,error,message,name,setNam
   </section></div>;
 }
 
+
+function ReelScreen({reel,userId,onOpenProfile,onError,onDelete,onShare}) {
+  const videoRef=useRef(null);
+  const [tapToPlay,setTapToPlay]=useState(false),[liked,setLiked]=useState(false),[likeCount,setLikeCount]=useState(reel.like_count||0),[viewCount,setViewCount]=useState(reel.view_count||0),[commentOpen,setCommentOpen]=useState(false),[comments,setComments]=useState([]),[commentText,setCommentText]=useState("");
+  useEffect(()=>{if(!userId)return;Promise.all([supabase.from("reel_likes").select("id",{count:"exact",head:true}).eq("reel_id",reel.id),supabase.from("reel_likes").select("id").eq("reel_id",reel.id).eq("user_id",userId).maybeSingle()]).then(([countRes,mineRes])=>{if(!countRes.error)setLikeCount(countRes.count||0);if(!mineRes.error)setLiked(!!mineRes.data);});},[reel.id,userId]);
+  useEffect(()=>{const video=videoRef.current;if(!video)return;let counted=false;const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting&&entry.intersectionRatio>=0.65){video.muted=false;video.play().then(()=>setTapToPlay(false)).catch(()=>setTapToPlay(true));if(!counted&&userId&&reel.user_id!==userId){counted=true;supabase.from("reel_views").upsert({reel_id:reel.id,user_id:userId},{onConflict:"reel_id,user_id",ignoreDuplicates:true}).select("id").then(({data,error})=>{if(error)onError?.(error.message);else if(data?.length)setViewCount(n=>n+1);});}}else video.pause();}),{threshold:[0.2,0.65,0.9]});observer.observe(video);return()=>{observer.disconnect();video.pause();};},[reel.id,userId]);
+  const toggleLike=async()=>{if(!userId){onError?.("Sign in to like a Reel.");return;}if(liked){const {error}=await supabase.from("reel_likes").delete().eq("reel_id",reel.id).eq("user_id",userId);if(error){onError?.(error.message);return;}setLiked(false);setLikeCount(n=>Math.max(0,n-1));}else{const {error}=await supabase.from("reel_likes").insert({reel_id:reel.id,user_id:userId});if(error){onError?.(error.message);return;}setLiked(true);setLikeCount(n=>n+1);}};
+  const loadComments=async()=>{setCommentOpen(v=>!v);if(!commentOpen){const {data,error}=await supabase.from("reel_comments").select("id,user_id,content,created_at").eq("reel_id",reel.id).order("created_at");if(error)onError?.(error.message);else setComments(data||[]);}};
+  const sendComment=async e=>{e.preventDefault();if(!userId||!commentText.trim())return;const {data,error}=await supabase.from("reel_comments").insert({reel_id:reel.id,user_id:userId,content:commentText.trim()}).select().single();if(error)onError?.(error.message);else{setComments(v=>[...v,data]);setCommentText("");}};
+  const share=()=>onShare?.("reel",reel);
+  return <article className="reel-screen"><video ref={videoRef} src={reel.video_url} loop playsInline controls={false} onClick={e=>{const v=e.currentTarget;v.muted=false;if(v.paused)v.play().then(()=>setTapToPlay(false)).catch(()=>setTapToPlay(true));else v.pause();}}/><div className="reel-overlay"><button className="reel-author" onClick={()=>onOpenProfile(reel.user_id)}><Avatar src={reel.author?.avatar_url} name={reel.author?.full_name}/><b>{reel.author?.full_name||"SynMeet member"} {reel.author?.is_verified&&<BadgeCheck className="verified-badge"/>}</b></button>{reel.caption&&<p>{reel.caption}</p>}<span>{viewCount} views · {tapToPlay?"Tap video to play with sound":"Sound on"}</span></div><div className="reel-actions"><button className={liked?"liked":""} onClick={toggleLike}><Heart fill={liked?"currentColor":"none"}/><small>{likeCount}</small></button><button onClick={loadComments}><MessageCircle/><small>Comment</small></button><button onClick={share}><Share2/><small>Share</small></button>{reel.user_id===userId&&<button className="reel-delete-action" onClick={()=>onDelete?.(reel.id)} title="Delete your Reel"><Trash2/><small>Delete</small></button>}</div>{commentOpen&&<section className="reel-comments-panel"><header><b>Comments</b><button onClick={()=>setCommentOpen(false)}><X/></button></header><div className="reel-comments-list">{comments.map(c=><p key={c.id}><b>{c.user_id===userId?"You":"Member"}</b> {c.content}</p>)}{!comments.length&&<small>No comments yet.</small>}</div><form onSubmit={sendComment}><input value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="Write a comment…"/><button disabled={!commentText.trim()}><Send/></button></form></section>}</article>;
+}
+
 export default function App() {
   const [session,setSession]=useState(null),[authReady,setAuthReady]=useState(false);
   const [showSplash,setShowSplash]=useState(true);
+  const [composerOpen,setComposerOpen]=useState(false),[postFilter,setPostFilter]=useState("none"),[previewUrls,setPreviewUrls]=useState([]);
   const [activeStoryIndex,setActiveStoryIndex]=useState(null);
-  const [storyReaction,setStoryReaction]=useState("");
-  const [storyEditorOpen,setStoryEditorOpen]=useState(false),[storyDraftFile,setStoryDraftFile]=useState(null);
-  const [storyDraftText,setStoryDraftText]=useState(""),[storyBackground,setStoryBackground]=useState("linear-gradient(135deg,#1877f2,#8b5cf6)");
-  const [storyFilter,setStoryFilter]=useState("none"),[storyFont,setStoryFont]=useState("clean"),[storySaving,setStorySaving]=useState(false);
-  const storyPreviewUrl=useMemo(()=>storyDraftFile?URL.createObjectURL(storyDraftFile):"",[storyDraftFile]);
-  useEffect(()=>()=>{if(storyPreviewUrl)URL.revokeObjectURL(storyPreviewUrl);},[storyPreviewUrl]);
-  const [postBackground,setPostBackground]=useState(""),[postFont,setPostFont]=useState("clean"),[postFilter,setPostFilter]=useState("none");
+  const [storyComposerOpen,setStoryComposerOpen]=useState(false),[storyText,setStoryText]=useState(""),[storyFile,setStoryFile]=useState(null),[storyBackground,setStoryBackground]=useState("blue"),[storyPosting,setStoryPosting]=useState(false);
+  const [storyReaction,setStoryReaction]=useState(""),[storyViewCounts,setStoryViewCounts]=useState({});
+  const [shareTarget,setShareTarget]=useState(null),[shareRecipients,setShareRecipients]=useState([]),[shareSending,setShareSending]=useState(false);
   const user=session?.user;
   const [page,setPage]=useState("Home"),[menuOpen,setMenuOpen]=useState(false),[dark,setDark]=useState(false);
+  const [selectedUser,setSelectedUser]=useState(null),[selectedUserPosts,setSelectedUserPosts]=useState([]),[selectedUserReels,setSelectedUserReels]=useState([]),[selectedRelationship,setSelectedRelationship]=useState(null),[addMenuOpen,setAddMenuOpen]=useState(false);
   const [profile,setProfile]=useState(null),[posts,setPosts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
-  const [search,setSearch]=useState(""),[people,setPeople]=useState([]),[friends,setFriends]=useState([]),[incoming,setIncoming]=useState([]),[following,setFollowing]=useState([]);
+  const [search,setSearch]=useState(""),[people,setPeople]=useState([]),[friends,setFriends]=useState([]),[friendProfiles,setFriendProfiles]=useState({}),[incoming,setIncoming]=useState([]),[outgoing,setOutgoing]=useState([]),[following,setFollowing]=useState([]);
   const [postText,setPostText]=useState(""),[postFiles,setPostFiles]=useState([]),[posting,setPosting]=useState(false),[audience,setAudience]=useState("public"),[feeling,setFeeling]=useState("");
-  const [reactions,setReactions]=useState({}),[comments,setComments]=useState({}),[savedIds,setSavedIds]=useState([]),[notifications,setNotifications]=useState([]);
-  const [viewCounts,setViewCounts]=useState({}),[viewedStoryIds,setViewedStoryIds]=useState([]);
-  const recordedViews=useRef(new Set());
-  const [stories,setStories]=useState([]),[storyProfiles,setStoryProfiles]=useState({}),[reels,setReels]=useState([]),[groups,setGroups]=useState([]),[groupMembers,setGroupMembers]=useState([]);
-  const [composerOpen,setComposerOpen]=useState(false);
-  const [selectedReelId,setSelectedReelId]=useState(null),[reelLikedIds,setReelLikedIds]=useState([]),[reelCommentText,setReelCommentText]=useState(""),[reelComments,setReelComments]=useState([]);
+  const [reactions,setReactions]=useState({}),[comments,setComments]=useState({}),[postStats,setPostStats]=useState({}),[savedIds,setSavedIds]=useState([]),[notifications,setNotifications]=useState([]),[publishToast,setPublishToast]=useState("");
+  const [stories,setStories]=useState([]),[reels,setReels]=useState([]),[groups,setGroups]=useState([]),[groupMembers,setGroupMembers]=useState([]);
   const [conversations,setConversations]=useState([]),[activeConversation,setActiveConversation]=useState(null),[messages,setMessages]=useState([]),[messageText,setMessageText]=useState("");
   const [authOpen,setAuthOpen]=useState(false),[authMode,setAuthMode]=useState("login"),[authName,setAuthName]=useState(""),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[authBusy,setAuthBusy]=useState(false),[authError,setAuthError]=useState(""),[authMessage,setAuthMessage]=useState("");
   const [profileEdit,setProfileEdit]=useState(false),[profileName,setProfileName]=useState(""),[username,setUsername]=useState(""),[bio,setBio]=useState(""),[privacy,setPrivacy]=useState(false);
   const [groupName,setGroupName]=useState(""),[groupDescription,setGroupDescription]=useState(""),[groupPrivacy,setGroupPrivacy]=useState("public");
   const [targetEmail,setTargetEmail]=useState("");
-  const postInput=useRef(null),storyInput=useRef(null),reelInput=useRef(null),avatarInput=useRef(null),coverInput=useRef(null),reelsScrollRef=useRef(null);
+  const [hobby,setHobby]=useState(""),[publicEmail,setPublicEmail]=useState(""),[address,setAddress]=useState(""),[school,setSchool]=useState(""),[company,setCompany]=useState(""),[hometown,setHometown]=useState("");
+  const [language,setLanguage]=useState("en"),[policyOpen,setPolicyOpen]=useState(false),[policyBusy,setPolicyBusy]=useState(false);
+  const [textBackground,setTextBackground]=useState("plain"),[textFont,setTextFont]=useState("default"),[showMessageEmoji,setShowMessageEmoji]=useState(false);
+  const [blockedUsers,setBlockedUsers]=useState([]),[installPrompt,setInstallPrompt]=useState(null),[dashboard,setDashboard]=useState([]),[showEarn,setShowEarn]=useState(false),[updateReady,setUpdateReady]=useState(false),[updating,setUpdating]=useState(false),[updateDone,setUpdateDone]=useState(false);
+  const [highlightRows,setHighlightRows]=useState([]),[highlightPicker,setHighlightPicker]=useState(false),[profileCounts,setProfileCounts]=useState({friends:0,followers:0,following:0}),[selectedCounts,setSelectedCounts]=useState({friends:0,followers:0,following:0});
+  const viewedPostsRef=useRef(new Set());
+  const postInput=useRef(null),videoInput=useRef(null),postTextarea=useRef(null),storyInput=useRef(null),reelInput=useRef(null),avatarInput=useRef(null),coverInput=useRef(null),chatImageInput=useRef(null);
+  const t=(en,bn)=>language==="bn"?bn:en;
   const displayName=profile?.full_name||user?.user_metadata?.full_name||user?.email||"SynMeet User";
+  const filterOptions={none:"None",vivid:"Vivid",warm:"Warm",cool:"Cool",mono:"Mono",fade:"Fade",vintage:"Vintage"};
+  const filterCss={none:"none",vivid:"saturate(1.55) contrast(1.08)",warm:"sepia(.22) saturate(1.2)",cool:"hue-rotate(12deg) saturate(1.08)",mono:"grayscale(1)",fade:"brightness(1.08) contrast(.86) saturate(.8)",vintage:"sepia(.35) contrast(.92) saturate(.85)"};
 
+  useEffect(()=>{
+    const urls=postFiles.map(file=>file.type.startsWith("image/")?URL.createObjectURL(file):null);
+    setPreviewUrls(urls);
+    return ()=>urls.forEach(url=>url&&URL.revokeObjectURL(url));
+  },[postFiles]);
+
+  useEffect(()=>{
+    if(!("serviceWorker" in navigator))return;
+    navigator.serviceWorker.register("/sw.js").then(reg=>{
+      if(reg.waiting)setUpdateReady(true);
+      reg.update().catch(()=>{});
+      reg.addEventListener("updatefound",()=>{const worker=reg.installing;if(!worker)return;worker.addEventListener("statechange",()=>{if(worker.state==="installed"&&navigator.serviceWorker.controller)setUpdateReady(true);});});
+    }).catch(e=>console.warn("PWA service worker:",e));
+    navigator.serviceWorker.addEventListener("controllerchange",()=>{if(updating)window.location.reload();});
+  },[updating]);
+  const applyUpdate=()=>{setUpdating(true);setUpdateDone(false);navigator.serviceWorker?.getRegistration().then(reg=>{if(!reg?.waiting){window.location.reload();return;}window.setTimeout(()=>setUpdateDone(true),1800);window.setTimeout(()=>reg.waiting.postMessage({type:"SKIP_WAITING"}),2600);});};
+  useEffect(()=>{
+    const handler=e=>{e.preventDefault();setInstallPrompt(e);};
+    window.addEventListener("beforeinstallprompt",handler);
+    return ()=>window.removeEventListener("beforeinstallprompt",handler);
+  },[]);
+  useEffect(()=>{if(profile&&!profile.policy_accepted_at)setPolicyOpen(true);else setPolicyOpen(false);},[profile?.id,profile?.policy_accepted_at]);
+  useEffect(()=>{if(!user){setHighlightRows([]);return;}supabase.from("story_highlights").select("id,story_id,title,created_at,stories(id,user_id,media_url,media_type,text_content,text_background)").eq("user_id",user.id).order("created_at",{ascending:false}).then(({data,error:e})=>{if(e)setError(e.message);else setHighlightRows(data||[]);});},[user?.id]);
+  useEffect(()=>{if(!user){setBlockedUsers([]);return;}supabase.from("user_blocks").select("blocked_id").eq("blocker_id",user.id).then(({data,error:e})=>{if(e)setError(e.message);else setBlockedUsers(data||[]);});},[user?.id]);
   useEffect(()=>{
     const splashTimer=window.setTimeout(()=>setShowSplash(false),2000);
     return ()=>window.clearTimeout(splashTimer);
   },[]);
+
+  useEffect(()=>{
+    const onKeyDown=e=>{if(e.key==="Escape"){setActiveStoryIndex(null);setComposerOpen(false);setAddMenuOpen(false);}if(activeStoryIndex!==null&&e.key==="ArrowRight")moveStory(1);if(activeStoryIndex!==null&&e.key==="ArrowLeft")moveStory(-1);};
+    window.addEventListener("keydown",onKeyDown);return()=>window.removeEventListener("keydown",onKeyDown);
+  },[activeStoryIndex,stories.length]);
 
   useEffect(()=>{
     if(activeStoryIndex===null) return;
@@ -139,16 +165,19 @@ export default function App() {
     return ()=>window.clearTimeout(timer);
   },[activeStoryIndex,stories.length]);
 
-  const openStory=async index=>{
-    setStoryReaction("");
-    setActiveStoryIndex(index);
-    const story=stories[index];
-    if(user&&story&&!viewedStoryIds.includes(story.id)){
-      setViewedStoryIds(v=>[...v,story.id]);
-      const {error:e}=await supabase.from("story_views").insert({story_id:story.id,viewer_id:user.id});
-      if(e && !/duplicate|unique/i.test(e.message))setError(e.message);
-    }
-  };
+  const openStory=index=>{if(index<0||index>=stories.length)return;setStoryReaction("");setActiveStoryIndex(index);};
+  useEffect(()=>{
+    if(activeStoryIndex===null||!user)return;
+    const story=stories[activeStoryIndex];
+    if(!story||story.user_id===user.id)return;
+    let cancelled=false;
+    supabase.from("story_views").upsert({story_id:story.id,viewer_id:user.id},{onConflict:"story_id,viewer_id",ignoreDuplicates:true}).select("story_id").then(({data,error:e})=>{
+      if(cancelled)return;
+      if(e){setError(e.message);return;}
+      if(data?.length)setStoryViewCounts(v=>({...v,[story.id]:(v[story.id]||0)+1}));
+    });
+    return()=>{cancelled=true;};
+  },[activeStoryIndex]);
   const moveStory=direction=>setActiveStoryIndex(index=>{
     if(index===null)return null;
     const next=index+direction;
@@ -186,7 +215,14 @@ export default function App() {
     if(e){setError(e.message);return;}
     if(!data){const {data:created,error:ce}=await supabase.from("profiles").upsert({id:user.id,full_name:user.user_metadata?.full_name||"SynMeet User"},{onConflict:"id"}).select().single();if(ce)setError(ce.message);else setProfile(created);}
     else setProfile(data);
-    const p=data||{};setProfileName(p.full_name||user.user_metadata?.full_name||"");setUsername(p.username||"");setBio(p.bio||"");setPrivacy(!!p.is_private);
+    const p=data||{};
+    const [fc,fl,fg]=await Promise.all([
+      supabase.from("friend_requests").select("id",{count:"exact",head:true}).eq("status","accepted").or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`),
+      supabase.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",user.id),
+      supabase.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",user.id)
+    ]);
+    setProfileCounts({friends:fc.count||0,followers:fl.count||0,following:fg.count||0});
+    const p0=p;setProfileName(p0.full_name||user.user_metadata?.full_name||"");setUsername(p0.username||"");setBio(p0.bio||"");setPrivacy(!!p0.is_private);setHobby(p0.hobby||"");setPublicEmail(p0.public_email||"");setAddress(p0.address||"");setSchool(p0.school||"");setCompany(p0.company||"");setHometown(p0.hometown||"");setLanguage(p0.language||"en");
   },[user?.id]);
 
   const loadPosts=useCallback(async()=>{
@@ -198,96 +234,44 @@ export default function App() {
     setPosts((data||[]).map(p=>({...p,author:map[p.user_id]||{}})));setLoading(false);
   },[]);
 
-  const loadViewCounts=useCallback(async()=>{
-    const postIds=posts.map(p=>p.id);
-    const reelIds=reels.map(r=>r.id);
-    const next={};
-    if(postIds.length){
-      const {data,error:e}=await supabase.from("post_views").select("post_id").in("post_id",postIds);
-      if(e)setError(e.message);
-      (data||[]).forEach(v=>{next[`post:${v.post_id}`]=(next[`post:${v.post_id}`]||0)+1;});
-    }
-    if(reelIds.length){
-      const {data,error:e}=await supabase.from("reel_views").select("reel_id").in("reel_id",reelIds);
-      if(e && !/reel_views/i.test(e.message))setError(e.message);
-      (data||[]).forEach(v=>{next[`reel:${v.reel_id}`]=(next[`reel:${v.reel_id}`]||0)+1;});
-    }
-    setViewCounts(next);
-  },[posts,reels]);
-
-  useEffect(()=>{loadViewCounts();},[loadViewCounts]);
-
-  const recordPostView=async(post)=>{
-    if(!user||!post?.id||post.user_id===user.id)return;
-    const key=`post:${post.id}:${user.id}`;
-    if(recordedViews.current.has(key))return;
-    recordedViews.current.add(key);
-    const {error:e}=await supabase.from("post_views").upsert(
-      {post_id:post.id,user_id:user.id},{onConflict:"post_id,user_id",ignoreDuplicates:true}
-    );
-    if(e){recordedViews.current.delete(key);setError(e.message);}
-    else setViewCounts(v=>({...v,[`post:${post.id}`]:(v[`post:${post.id}`]||0)+1}));
-  };
-
-  const recordReelView=async(reel)=>{
-    if(!user||!reel?.id||reel.user_id===user.id)return;
-    const key=`reel:${reel.id}:${user.id}`;
-    if(recordedViews.current.has(key))return;
-    recordedViews.current.add(key);
-    const {error:e}=await supabase.from("reel_views").upsert(
-      {reel_id:reel.id,user_id:user.id},{onConflict:"reel_id,user_id",ignoreDuplicates:true}
-    );
-    if(e){recordedViews.current.delete(key);setError(e.message);}
-    else setViewCounts(v=>({...v,[`reel:${reel.id}`]:(v[`reel:${reel.id}`]||0)+1}));
-  };
-
-  useEffect(() => {
-    if (page !== "Reels") return;
-    const handleReelKeys = event => {
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      const target = event.target;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
-      event.preventDefault();
-      const container = reelsScrollRef.current;
-      if (!container) return;
-      const direction = event.key === "ArrowDown" ? 1 : -1;
-      container.scrollBy({top: direction * Math.max(400, container.clientHeight * 0.88), behavior:"smooth"});
-    };
-    window.addEventListener("keydown", handleReelKeys);
-    return () => window.removeEventListener("keydown", handleReelKeys);
-  }, [page]);
-
   const loadSocial=useCallback(async()=>{
-    if(!user){setFriends([]);setIncoming([]);setFollowing([]);setSavedIds([]);setNotifications([]);return;}
-    const [fr,req,fol,sav,noti,st,rl,gr,mem,storyViewRows]=await Promise.all([
+    if(!user){setFriends([]);setIncoming([]);setOutgoing([]);setFollowing([]);setSavedIds([]);setNotifications([]);setStories([]);setReels([]);return;}
+    const [fr,req,outReq,fol,sav,noti,st,rl,gr,mem]=await Promise.all([
       supabase.from("friend_requests").select("*").or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`).eq("status","accepted"),
       supabase.from("friend_requests").select("*").eq("receiver_id",user.id).eq("status","pending"),
+      supabase.from("friend_requests").select("*").eq("sender_id",user.id).eq("status","pending"),
       supabase.from("follows").select("following_id").eq("follower_id",user.id),
       supabase.from("saved_posts").select("post_id").eq("user_id",user.id),
       supabase.from("notifications").select("*").eq("user_id",user.id).order("created_at",{ascending:false}).limit(50),
       supabase.from("stories").select("*").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}),
       supabase.from("reels").select("*").order("created_at",{ascending:false}).limit(40),
       supabase.from("social_groups").select("*").order("created_at",{ascending:false}),
-      supabase.from("group_members").select("group_id,role").eq("user_id",user.id),
-      supabase.from("story_views").select("story_id").eq("viewer_id",user.id)
+      supabase.from("group_members").select("group_id,role").eq("user_id",user.id)
     ]);
-    for(const r of [fr,req,fol,sav,noti,st,rl,gr,mem,storyViewRows])if(r.error)setError(r.error.message);
-    setViewedStoryIds((storyViewRows.data||[]).map(v=>v.story_id));
+    for(const r of [fr,req,outReq,fol,sav,noti,st,rl,gr,mem])if(r.error)setError(r.error.message);
     const senderIds=[...new Set((req.data||[]).map(x=>x.sender_id))];let senderMap={};
     if(senderIds.length){const {data:senders,error:se}=await supabase.from("profiles").select("id,full_name,username,avatar_url,is_verified").in("id",senderIds);if(se)setError(se.message);senderMap=Object.fromEntries((senders||[]).map(p=>[p.id,p]));}
-    setFriends(fr.data||[]);
+    setFriends(fr.data||[]);setOutgoing(outReq.data||[]);
+    const {count:followerCount}=await supabase.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",user.id);
+    setProfileCounts({friends:(fr.data||[]).length,followers:followerCount||0,following:(fol.data||[]).length});
+    const friendIds=[...new Set((fr.data||[]).map(x=>x.sender_id===user.id?x.receiver_id:x.sender_id))];
+    if(friendIds.length){
+      const {data:fps,error:fpe}=await supabase.from("profiles").select("id,full_name,username,avatar_url,is_verified").in("id",friendIds);
+      if(fpe)setError(fpe.message);
+      setFriendProfiles(Object.fromEntries((fps||[]).map(p=>[p.id,p])));
+    }else setFriendProfiles({});
     setIncoming((req.data||[]).map(x=>({...x,sender:senderMap[x.sender_id]||{}})));
     setFollowing((fol.data||[]).map(x=>x.following_id));
     setSavedIds((sav.data||[]).map(x=>x.post_id));
     setNotifications(noti.data||[]);
     const storyRows=st.data||[];
-    setStories(storyRows);
-    const storyUserIds=[...new Set(storyRows.map(x=>x.user_id).filter(Boolean))];
-    if(storyUserIds.length){
-      const {data:storyPeople,error:spe}=await supabase.from("profiles").select("id,full_name,avatar_url,is_verified").in("id",storyUserIds);
-      if(spe)setError(spe.message);
-      setStoryProfiles(Object.fromEntries((storyPeople||[]).map(x=>[x.id,x])));
-    } else setStoryProfiles({});
+    const {data:storyViewRows,error:storyViewError}=await supabase.from("story_views").select("story_id");
+    if(storyViewError)setError(storyViewError.message);
+    const viewCounts={};(storyViewRows||[]).forEach(v=>{viewCounts[v.story_id]=(viewCounts[v.story_id]||0)+1;});setStoryViewCounts(viewCounts);
+    const storyUserIds=[...new Set(storyRows.map(x=>x.user_id))];
+    let storyAuthors={};
+    if(storyUserIds.length){const {data:storyProfiles,error:spe}=await supabase.from("profiles").select("id,full_name,avatar_url,is_verified").in("id",storyUserIds);if(spe)setError(spe.message);storyAuthors=Object.fromEntries((storyProfiles||[]).map(p=>[p.id,p]));}
+    setStories(storyRows.map(x=>({...x,author:storyAuthors[x.user_id]||{}})));
 
     // Load reel authors so reels can appear in the Home feed with profile details.
     const reelRows = rl.data || [];
@@ -301,7 +285,17 @@ export default function App() {
       if(rpe)setError(rpe.message);
       reelAuthors=Object.fromEntries((reelProfiles||[]).map(p=>[p.id,p]));
     }
-    setReels(reelRows.map(r=>({...r,author:reelAuthors[r.user_id]||{}})));
+    const reelIds=reelRows.map(r=>r.id);let reelLikeCounts={},reelViewCounts={};
+    if(reelIds.length){
+      const [likesResult,viewsResult]=await Promise.all([
+        supabase.from("reel_likes").select("reel_id,user_id").in("reel_id",reelIds),
+        supabase.from("reel_views").select("reel_id,user_id").in("reel_id",reelIds)
+      ]);
+      if(likesResult.error)setError(likesResult.error.message);if(viewsResult.error)setError(viewsResult.error.message);
+      (likesResult.data||[]).forEach(x=>reelLikeCounts[x.reel_id]=(reelLikeCounts[x.reel_id]||0)+1);
+      (viewsResult.data||[]).forEach(x=>reelViewCounts[x.reel_id]=(reelViewCounts[x.reel_id]||0)+1);
+    }
+    setReels(reelRows.map(r=>({...r,like_count:reelLikeCounts[r.id]||0,view_count:reelViewCounts[r.id]||0,author:reelAuthors[r.user_id]||{}})));
     setGroups(gr.data||[]);
     setGroupMembers(mem.data||[]);
   },[user?.id]);
@@ -309,13 +303,16 @@ export default function App() {
   const loadInteractions=useCallback(async()=>{
     if(!user){setReactions({});setComments({});return;}
     const postIds=posts.map(p=>p.id);if(!postIds.length){setReactions({});setComments({});return;}
-    const [r,c]=await Promise.all([
+    const [r,c,v]=await Promise.all([
       supabase.from("post_reactions").select("post_id,user_id,reaction").in("post_id",postIds),
-      supabase.from("comments").select("id,post_id,user_id,parent_id,content,created_at").in("post_id",postIds).order("created_at",{ascending:true})
+      supabase.from("comments").select("id,post_id,user_id,parent_id,content,created_at").in("post_id",postIds).order("created_at",{ascending:true}),
+      supabase.from("post_views").select("post_id,user_id").in("post_id",postIds)
     ]);
-    if(r.error)setError(r.error.message);if(c.error)setError(c.error.message);
+    if(r.error)setError(r.error.message);if(c.error)setError(c.error.message);if(v.error)setError(v.error.message);
     const mine=Object.fromEntries((r.data||[]).filter(x=>x.user_id===user.id).map(x=>[x.post_id,x.reaction]));
-    const byPost={};(c.data||[]).forEach(x=>(byPost[x.post_id]??=[]).push(x));setReactions(mine);setComments(byPost);
+    const byPost={},stats={};(r.data||[]).forEach(x=>{stats[x.post_id]??={likes:0,views:0};stats[x.post_id].likes++;});
+    (v.data||[]).forEach(x=>{stats[x.post_id]??={likes:0,views:0};stats[x.post_id].views++;});
+    (c.data||[]).forEach(x=>(byPost[x.post_id]??=[]).push(x));setReactions(mine);setComments(byPost);setPostStats(stats);
   },[user?.id,posts]);
 
   const loadConversations=useCallback(async()=>{
@@ -336,7 +333,7 @@ export default function App() {
     const channel=supabase.channel("synmeet-live-"+user.id)
       .on("postgres_changes",{event:"*",schema:"public",table:"posts"},()=>loadPosts())
       .on("postgres_changes",{event:"*",schema:"public",table:"reels"},()=>loadSocial())
-      .on("postgres_changes",{event:"*",schema:"public",table:"notifications",filter:`user_id=eq.${user.id}`},()=>loadSocial())
+      .on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:`user_id=eq.${user.id}`},()=>{playPublishSound();loadSocial();})
       .on("postgres_changes",{event:"*",schema:"public",table:"messages"},()=>{if(activeConversation)loadMessages(activeConversation);})
       .subscribe();
     return()=>{supabase.removeChannel(channel);};
@@ -347,7 +344,7 @@ export default function App() {
   const authSubmit=async e=>{e.preventDefault();setAuthBusy(true);setAuthError("");setAuthMessage("");try{
     if(authMode==="signup"){const {data,error:e2}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:authName.trim()}}});if(e2)throw e2;if(data.session)setAuthOpen(false);else setAuthMessage("Account created. Check your email to confirm.");}
     else{const {error:e2}=await supabase.auth.signInWithPassword({email:email.trim(),password});if(e2)throw e2;setAuthOpen(false);}setPassword("");
-  }catch(e2){setAuthError(e2.message);}finally{setAuthBusy(false);}};
+  }catch(e2){setAuthError(/invalid login credentials|invalid password/i.test(e2.message)?"Wrong password or email. Please try again.":e2.message);}finally{setAuthBusy(false);}};
   const logout=async()=>{const {error:e}=await supabase.auth.signOut();if(e)setError(e.message);else go("Home");};
 
   const uploadMedia=async(bucket,file)=>{if(!user||!file)throw new Error("Sign in first.");const path=`${user.id}/${Date.now()}-${crypto.randomUUID()}.${(file.name.split(".").pop()||"bin").toLowerCase()}`;const {error:e}=await supabase.storage.from(bucket).upload(path,file,{contentType:file.type,upsert:false});if(e)throw e;return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;};
@@ -374,119 +371,146 @@ export default function App() {
     if(ne){console.warn("Content notification failed:",ne.message);setError(`Post published, but notification could not be sent: ${ne.message}`);}
   };
 
+  const applyImageFilter=async file=>{
+    if(!file.type.startsWith("image/")||postFilter==="none")return file;
+    const image=await new Promise((resolve,reject)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{URL.revokeObjectURL(url);resolve(img);};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Could not process this image."));};img.src=url;});
+    const canvas=document.createElement("canvas");canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+    const ctx=canvas.getContext("2d");ctx.filter=filterCss[postFilter]||"none";ctx.drawImage(image,0,0);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,file.type==="image/png"?"image/png":"image/jpeg",.92));
+    if(!blob)throw new Error("Image filter could not be applied.");
+    const ext=file.type==="image/png"?"png":"jpg";return new File([blob],file.name.replace(/\.[^.]+$/,"")+`-${postFilter}.${ext}`,{type:blob.type,lastModified:Date.now()});
+  };
+
   const publish=async e=>{
     e.preventDefault();
     if(!user){openAuth("login");return;}
-    const cleanText=postText.trim();
-    if(!cleanText&&!postFiles.length)return;
-    if(cleanText.length>5000){setError("Post text must be 5000 characters or fewer.");return;}
+    if(!postText.trim()&&!postFiles.length)return;
     setPosting(true);setError("");
     try{
       const urls=[];
-      for(const f of postFiles)urls.push(await uploadMedia("posts",f));
-      const hasVideo=postFiles.some(f=>f.type.startsWith("video/"));
-      const payload={user_id:user.id,content:cleanText,image_url:urls[0]||null,media_urls:urls,feeling:feeling.trim()||null,audience,post_type:"post",text_background:postBackground||null,text_font:postFont,media_filter:postFilter};
-      const {data,error:e2}=await supabase.from("posts").insert(payload).select("id").single();
-      if(e2)throw e2;
-      await notifyAudience(hasVideo?"new_video":"new_post",`${displayName} ${hasVideo?"shared a video.":"shared a new post."}`,data.id,audience);
-      setPostText("");setPostFiles([]);setFeeling("");setPostBackground("");setPostFont("clean");setPostFilter("none");setComposerOpen(false);
+      for(const f of postFiles)urls.push(await uploadMedia("posts",await applyImageFilter(f)));
+      const videoFile=postFiles.find(f=>f.type.startsWith("video/"));
+      if(videoFile){const videoUrl=urls[postFiles.indexOf(videoFile)];const {data,error:e2}=await supabase.from("reels").insert({user_id:user.id,video_url:videoUrl,caption:postText.trim().slice(0,180)}).select("id").single();if(e2)throw e2;await notifyAudience("new_reel",`${displayName} shared a new video.`,data.id,audience);}
+      else{const payload={user_id:user.id,content:postText.trim(),image_url:urls[0]||null,media_urls:urls,feeling:feeling||null,audience,post_type:"post",text_background:textBackground,text_font:textFont};const {data,error:e2}=await supabase.from("posts").insert(payload).select("id").single();if(e2)throw e2;await notifyAudience("new_post",`${displayName} shared a new post.`,data.id,audience);}
+      playPublishSound();setPublishToast(videoFile?"Your Reel is published!":"Your post is published!");window.setTimeout(()=>setPublishToast(""),3800);
+      setPostText("");setPostFiles([]);setFeeling("");setPostFilter("none");setTextBackground("plain");setTextFont("default");setComposerOpen(false);
       await Promise.all([loadPosts(),loadSocial()]);
-    }catch(e2){setError(`Post publish failed: ${e2.message}`);}finally{setPosting(false);}
+    }catch(e2){setError(e2.message);}finally{setPosting(false);}
   };
   const editPost=async(id,content)=>{const {error:e}=await supabase.from("posts").update({content}).eq("id",id).eq("user_id",user.id);if(e)setError(e.message);else loadPosts();};
   const deletePost=async id=>{if(!confirm("Delete this post?"))return;const {error:e}=await supabase.from("posts").delete().eq("id",id).eq("user_id",user.id);if(e)setError(e.message);else loadPosts();};
+  const deleteReel=async id=>{if(!user||!confirm("Delete this Reel? This cannot be undone."))return;const {error:e}=await supabase.from("reels").delete().eq("id",id).eq("user_id",user.id);if(e){setError(e.message);return;}setReels(v=>v.filter(r=>r.id!==id));setSelectedUserReels(v=>v.filter(r=>r.id!==id));setDashboard(v=>v.filter(r=>r.id!==id));};
   const react=async(postId,reaction)=>{if(!user){openAuth("login");return;}const old=reactions[postId];const {error:e}=old===reaction?await supabase.from("post_reactions").delete().eq("post_id",postId).eq("user_id",user.id):await supabase.from("post_reactions").upsert({post_id:postId,user_id:user.id,reaction},{onConflict:"post_id,user_id"});if(e)setError(e.message);else loadInteractions();};
   const comment=async(postId,content,parentId=null)=>{if(!user){openAuth("login");return;}const {error:e}=await supabase.from("comments").insert({post_id:postId,user_id:user.id,content,parent_id:parentId});if(e)setError(e.message);else loadInteractions();};
   const deleteComment=async id=>{const {error:e}=await supabase.from("comments").delete().eq("id",id).eq("user_id",user.id);if(e)setError(e.message);else loadInteractions();};
-  const savePost=async id=>{
-    if(!user){openAuth("login");return;}
-    const wasSaved=savedIds.includes(id);
-    setSavedIds(current=>wasSaved?current.filter(x=>x!==id):[...current,id]);
-    const result=wasSaved
-      ?await supabase.from("saved_posts").delete().eq("user_id",user.id).eq("post_id",id)
-      :await supabase.from("saved_posts").upsert({user_id:user.id,post_id:id},{onConflict:"user_id,post_id",ignoreDuplicates:true});
-    if(result.error){
-      setSavedIds(current=>wasSaved?[...current,id]:current.filter(x=>x!==id));
-      setError(`Save failed: ${result.error.message}`);
-    } else {
-      const {data,error:refreshError}=await supabase.from("saved_posts").select("post_id").eq("user_id",user.id);
-      if(refreshError)setError(`Saved, but refresh failed: ${refreshError.message}`);
-      else setSavedIds((data||[]).map(row=>row.post_id));
-    }
+  const savePost=async id=>{if(!user){openAuth("login");return;}const saved=savedIds.includes(id);const result=saved?await supabase.from("saved_posts").delete().eq("user_id",user.id).eq("post_id",id):await supabase.from("saved_posts").insert({user_id:user.id,post_id:id});if(result.error)setError(result.error.message);else loadSocial();};
+  const openShare=(kind,item)=>{if(!user){openAuth("login");return;}const url=`${location.origin}${location.pathname}?${kind}=${item.id}`;setShareTarget({kind,item,url});setShareRecipients([]);};
+  const sharePost=post=>openShare("post",post);
+  const toggleShareRecipient=id=>setShareRecipients(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id]);
+  const sendSharedContent=async()=>{
+    if(!shareTarget||!shareRecipients.length||shareSending)return;
+    setShareSending(true);
+    try{
+      const label=shareTarget.kind==="reel"?"Reel":"post";
+      const content=`Shared a ${label} with you: ${shareTarget.url}`;
+      for(const recipientId of shareRecipients){
+        const {data:conversationId,error:conversationError}=await supabase.rpc("synmeet_get_direct_conversation",{other_user:recipientId});
+        if(conversationError)throw conversationError;
+        const {error:messageError}=await supabase.from("messages").insert({conversation_id:conversationId,sender_id:user.id,content});
+        if(messageError)throw messageError;
+        await notify(recipientId,`shared_${shareTarget.kind}`,`${displayName} shared a ${label} with you.`,shareTarget.item.id);
+      }
+      setShareTarget(null);setShareRecipients([]);setPublishToast(`${label[0].toUpperCase()+label.slice(1)} sent successfully!`);window.setTimeout(()=>setPublishToast(""),3500);
+    }catch(e){setError(`Could not send share: ${e.message}`);}finally{setShareSending(false);}
   };
-  const sharePost=async post=>{const url=`${location.origin}${location.pathname}?post=${post.id}`;try{await navigator.clipboard.writeText(url);alert("Post link copied");}catch{alert(url);}};
 
   const searchPeople=async()=>{if(!search.trim())return;const {data,error:e}=await supabase.from("profiles").select("id,full_name,username,avatar_url,is_verified,bio").or(`full_name.ilike.%${search.trim()}%,username.ilike.%${search.trim()}%`).neq("id",user?.id||"00000000-0000-0000-0000-000000000000").limit(30);if(e)setError(e.message);else setPeople(data||[]);go("Explore");};
-  const sendFriendRequest=async id=>{if(!user){openAuth("login");return;}const {error:e}=await supabase.from("friend_requests").upsert({sender_id:user.id,receiver_id:id,status:"pending"},{onConflict:"sender_id,receiver_id"});if(e)setError(e.message);else{await notify(id,"friend_request",`${displayName} sent you a friend request.`);loadSocial();}};
-  const answerRequest=async(id,status)=>{const {data,error:e}=await supabase.from("friend_requests").update({status,updated_at:new Date().toISOString()}).eq("id",id).select().single();if(e)setError(e.message);else{if(status==="accepted")await notify(data.sender_id,"friend_accepted",`${displayName} accepted your friend request.`);loadSocial();}};
+  const openUserProfile=async id=>{
+    if(!id)return;
+    if(id===user?.id){go("Profile");return;}
+    setError("");
+    const {data:person,error:pe}=await supabase.from("profiles").select("id,full_name,username,bio,hobby,public_email,address,school,company,hometown,avatar_url,cover_url,is_verified,is_private,is_locked").eq("id",id).maybeSingle();
+    if(pe){setError(pe.message);return;}
+    if(!person){setError("This profile is unavailable or private.");return;}
+    setSelectedUser(person);
+    const [uf,ufl,ufg]=await Promise.all([
+      supabase.from("friend_requests").select("id",{count:"exact",head:true}).eq("status","accepted").or(`sender_id.eq.${id},receiver_id.eq.${id}`),
+      supabase.from("follows").select("follower_id",{count:"exact",head:true}).eq("following_id",id),
+      supabase.from("follows").select("following_id",{count:"exact",head:true}).eq("follower_id",id)
+    ]);
+    setSelectedCounts({friends:uf.count||0,followers:ufl.count||0,following:ufg.count||0});
+    if((person.is_locked||person.is_private) && !isFriend(id)){setSelectedUserPosts([]);setSelectedUserReels([]);setSelectedRelationship(null);go("UserProfile");return;}
+    const [postsResult,reelsResult]=await Promise.all([
+      supabase.from("posts").select("*").eq("user_id",id).order("created_at",{ascending:false}).limit(50),
+      supabase.from("reels").select("*").eq("user_id",id).order("created_at",{ascending:false}).limit(50)
+    ]);
+    if(postsResult.error)setError(postsResult.error.message);
+    if(reelsResult.error)setError(reelsResult.error.message);
+    setSelectedUserPosts(postsResult.data||[]);
+    setSelectedUserReels(reelsResult.data||[]);
+    if(user){
+      const {data:rels,error:re}=await supabase.from("friend_requests").select("*").or(`and(sender_id.eq.${user.id},receiver_id.eq.${id}),and(sender_id.eq.${id},receiver_id.eq.${user.id})`).order("created_at",{ascending:false}).limit(1);
+      if(re)setError(re.message);
+      setSelectedRelationship(rels?.[0]||null);
+    }else setSelectedRelationship(null);
+    go("UserProfile");
+  };
+  const sendFriendRequest=async id=>{
+    if(!user){openAuth("login");return;}
+    if(id===user.id)return;
+    const {data:existing,error:findError}=await supabase.from("friend_requests").select("*").or(`and(sender_id.eq.${user.id},receiver_id.eq.${id}),and(sender_id.eq.${id},receiver_id.eq.${user.id})`).order("created_at",{ascending:false}).limit(1);
+    if(findError){setError(findError.message);return;}
+    const relation=existing?.[0];
+    if(relation?.status==="accepted"){setSelectedRelationship(relation);return;}
+    if(relation?.status==="pending"&&relation.sender_id===id){
+      const {data,error:e}=await supabase.from("friend_requests").update({status:"accepted",updated_at:new Date().toISOString()}).eq("id",relation.id).select().single();
+      if(e)setError(e.message);else{setSelectedRelationship(data);await notify(id,"friend_accepted",`${displayName} accepted your friend request.`);await loadSocial();}
+      return;
+    }
+    if(relation?.status==="pending"&&relation.sender_id===user.id){setSelectedRelationship(relation);return;}
+    let result;
+    if(relation) result=await supabase.from("friend_requests").update({sender_id:user.id,receiver_id:id,status:"pending",updated_at:new Date().toISOString()}).eq("id",relation.id).select().single();
+    else result=await supabase.from("friend_requests").insert({sender_id:user.id,receiver_id:id,status:"pending"}).select().single();
+    if(result.error){setError(result.error.message);return;}
+    setSelectedRelationship(result.data);
+    await notify(id,"friend_request",`${displayName} sent you a friend request.`);
+    await loadSocial();
+  };
+  const answerRequest=async(id,status)=>{const {data,error:e}=await supabase.from("friend_requests").update({status,updated_at:new Date().toISOString()}).eq("id",id).select().single();if(e)setError(e.message);else{setSelectedRelationship(data);if(status==="accepted")await notify(data.sender_id,"friend_accepted",`${displayName} accepted your friend request.`);await loadSocial();}};
   const follow=async id=>{if(!user){openAuth("login");return;}const yes=following.includes(id);const r=yes?await supabase.from("follows").delete().eq("follower_id",user.id).eq("following_id",id):await supabase.from("follows").insert({follower_id:user.id,following_id:id});if(r.error)setError(r.error.message);else loadSocial();};
-  const block=async id=>{if(!user){openAuth("login");return;}const {error:e}=await supabase.from("user_blocks").insert({blocker_id:user.id,blocked_id:id});if(e)setError(e.message);else alert("Account blocked.");};
+  const block=async id=>{if(!user){openAuth("login");return;}if(blockedUsers.some(x=>x.blocked_id===id))return;const {error:e}=await supabase.from("user_blocks").insert({blocker_id:user.id,blocked_id:id});if(e)setError(e.message);else{setBlockedUsers(v=>[...v,{blocked_id:id}]);setError("Account blocked. You cannot interact until you unblock it.");}};
+  const unblock=async id=>{const {error:e}=await supabase.from("user_blocks").delete().eq("blocker_id",user.id).eq("blocked_id",id);if(e)setError(e.message);else setBlockedUsers(v=>v.filter(x=>x.blocked_id!==id));};
+  const acceptPolicy=async()=>{setPolicyBusy(true);const {data,error:e}=await supabase.from("profiles").update({policy_accepted_at:new Date().toISOString()}).eq("id",user.id).select().single();if(e)setError(e.message);else{setProfile(data);setPolicyOpen(false);}setPolicyBusy(false);};
+  const installApp=async()=>{if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;setInstallPrompt(null);}else setError("To install: open browser menu and choose Install app / Add to Home screen.");};
+  const loadDashboard=async()=>{if(!user)return;const [p,r]=await Promise.all([supabase.from("posts").select("id,content,created_at,view_count,post_type").eq("user_id",user.id),supabase.from("reels").select("id,caption,created_at,view_count").eq("user_id",user.id)]);if(p.error||r.error)setError(p.error?.message||r.error?.message);setDashboard([...(p.data||[]).map(x=>({...x,kind:"Post"})),...(r.data||[]).map(x=>({...x,content:x.caption,kind:"Reel"}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)));go("Dashboard");};
+  const openHighlight=story=>{
+    if(!story)return;
+    const idx=stories.findIndex(x=>x.id===story.id);
+    if(idx>=0){openStory(idx);return;}
+    const next=[...stories,story];setStories(next);setStoryReaction("");setActiveStoryIndex(next.length-1);
+  };
+  const addHighlight=async story=>{const {error:e}=await supabase.from("story_highlights").insert({user_id:user.id,story_id:story.id,title:"Highlight"});if(e)setError(e.message);else{setHighlightPicker(false);const {data}=await supabase.from("story_highlights").select("*,stories(*)").eq("user_id",user.id);setHighlightRows(data||[]);}};
+  const hideConversation=async id=>{const {error:e}=await supabase.rpc("synmeet_hide_conversation",{cid:id});if(e)setError(e.message);else{setConversations(v=>v.filter(c=>c.id!==id));if(activeConversation===id){setActiveConversation(null);setMessages([]);}}};
 
-  const saveProfile=async e=>{e.preventDefault();const clean=username.trim().replace(/^@/,"").toLowerCase();if(clean&&!/^[a-z0-9_]{3,20}$/.test(clean)){setError("Username must be 3–20 letters, numbers or underscores.");return;}const {data,error:e2}=await supabase.from("profiles").upsert({id:user.id,full_name:profileName.trim(),username:clean||null,bio:bio.trim(),is_private:privacy},{onConflict:"id"}).select().single();if(e2)setError(e2.message);else{setProfile(data);setProfileEdit(false);}}
+  const saveProfile=async e=>{e.preventDefault();const clean=username.trim().replace(/^@/,"").toLowerCase();if(clean&&!/^[a-z0-9_]{3,20}$/.test(clean)){setError("Username must be 3–20 letters, numbers or underscores.");return;}const {data,error:e2}=await supabase.from("profiles").upsert({id:user.id,full_name:profileName.trim(),username:clean||null,bio:bio.trim(),hobby:hobby.trim(),public_email:publicEmail.trim(),address:address.trim(),school:school.trim(),company:company.trim(),hometown:hometown.trim(),language,is_private:privacy},{onConflict:"id"}).select().single();if(e2)setError(e2.message);else{setProfile(data);setProfileEdit(false);}}
   const uploadProfile=async(kind,file)=>{if(!file||!user)return;try{const bucket=kind==="avatar"?"avatars":"covers",col=kind==="avatar"?"avatar_url":"cover_url",pathCol=kind==="avatar"?"avatar_path":"cover_path";const url=await uploadMedia(bucket,file);const path=url.split(`/${bucket}/`)[1];const {data,error:e}=await supabase.from("profiles").upsert({id:user.id,[col]:url,[pathCol]:path},{onConflict:"id"}).select().single();if(e)throw e;setProfile(data);}catch(e){setError(e.message);}};
 
+  const addPostToStory=async post=>{
+    if(!user){openAuth("login");return;}
+    const media=post.media_urls?.[0]||post.image_url||post.video_url||null;
+    const video=media&&/\.(mp4|webm|mov|m4v)(\?|$)/i.test(media);
+    const {error:e}=await supabase.from("stories").insert({user_id:user.id,media_url:media,media_type:media?(video?"video":"image"):"text",text_content:post.content||post.caption||"",text_background:post.text_background||"plain"});
+    if(e)setError(e.message);else{setError("Added to your story for 24 hours.");loadSocial();}
+  };
+  const deleteStory=async story=>{if(!user||story.user_id!==user.id)return;const {error:e}=await supabase.from("stories").delete().eq("id",story.id).eq("user_id",user.id);if(e){setError(e.message);return;}setActiveStoryIndex(null);await loadSocial();};
   const reactToStory=async(story,reaction)=>{
     if(!user){openAuth("login");return;}
     const {error:e}=await supabase.from("story_reactions").upsert({story_id:story.id,user_id:user.id,reaction},{onConflict:"story_id,user_id"});
     if(e){setError(e.message);return;}
     setStoryReaction(reaction);
   };
-  const startStoryEditor=(file=null)=>{
-    if(!user){openAuth("login");return;}
-    setStoryDraftFile(file);setStoryDraftText("");
-    setStoryBackground("linear-gradient(135deg,#1877f2,#8b5cf6)");
-    setStoryFilter("none");setStoryFont("clean");setStoryEditorOpen(true);
-  };
-  const addStory=async()=>{
-    if(!user){openAuth("login");return;}
-    if(!storyDraftFile&&!storyDraftText.trim()){setError("Add a photo, video, or some text to your story.");return;}
-    setStorySaving(true);setError("");
-    try{
-      const url=storyDraftFile?await uploadMedia("stories",storyDraftFile):null;
-      const payload={user_id:user.id,media_url:url,
-        media_type:storyDraftFile?(storyDraftFile.type.startsWith("video/")?"video":"image"):"image",
-        caption:storyDraftText.trim()||null,background:storyBackground,font_style:storyFont,
-        filter_style:storyFilter,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()};
-      const {error:e}=await supabase.from("stories").insert(payload);
-      if(e)throw e;
-      setStoryEditorOpen(false);setStoryDraftFile(null);setStoryDraftText("");
-      await loadSocial();
-    }catch(e){setError(e.message);}finally{setStorySaving(false);}
-  };
-  const openReel=async reel=>{
-    setSelectedReelId(reel.id);
-    setReelCommentText("");
-    go("Reels");
-    const {data,error:e}=await supabase.from("reel_comments").select("*").eq("reel_id",reel.id).order("created_at",{ascending:true}).limit(100);
-    if(e)setError(e.message);else setReelComments(data||[]);
-    if(user){
-      const {data:mine,error:me}=await supabase.from("reel_reactions").select("reel_id").eq("reel_id",reel.id).eq("user_id",user.id).maybeSingle();
-      if(me)setError(me.message);
-      setReelLikedIds(ids=>mine&&!ids.includes(reel.id)?[...ids,reel.id]:ids.filter(x=>x!==reel.id||!!mine));
-    }
-  };
-  const toggleReelLike=async reel=>{
-    if(!user){openAuth("login");return;}
-    const liked=reelLikedIds.includes(reel.id);
-    setReelLikedIds(ids=>liked?ids.filter(x=>x!==reel.id):[...ids,reel.id]);
-    const result=liked
-      ?await supabase.from("reel_reactions").delete().eq("reel_id",reel.id).eq("user_id",user.id)
-      :await supabase.from("reel_reactions").upsert({reel_id:reel.id,user_id:user.id,reaction:"like"},{onConflict:"reel_id,user_id"});
-    if(result.error){setReelLikedIds(ids=>liked?[...ids,reel.id]:ids.filter(x=>x!==reel.id));setError(result.error.message);}
-  };
-  const sendReelComment=async e=>{
-    e.preventDefault();
-    const reel=reels.find(r=>r.id===selectedReelId);
-    if(!user){openAuth("login");return;}
-    if(!reel||!reelCommentText.trim())return;
-    const {data,error:e2}=await supabase.from("reel_comments").insert({reel_id:reel.id,user_id:user.id,content:reelCommentText.trim()}).select().single();
-    if(e2)setError(e2.message);else{setReelComments(rows=>[...rows,data]);setReelCommentText("");}
-  };
-  const shareReel=async reel=>{
-    const url=`${location.origin}${location.pathname}?reel=${reel.id}`;
-    try{await navigator.clipboard.writeText(url);alert("Reel link copied");}catch{alert(url);}
-  };
-
+  const playPublishSound=()=>{try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;const ctx=new Ctx();const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.setValueAtTime(740,ctx.currentTime);osc.frequency.setValueAtTime(980,ctx.currentTime+.11);gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.12,ctx.currentTime+.025);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.28);osc.connect(gain);gain.connect(ctx.destination);ctx.resume?.();osc.start();osc.stop(ctx.currentTime+.3);osc.onended=()=>ctx.close();}catch{}};
+  const addStory=async(file=storyFile)=>{if(!user){openAuth("login");return;}if(!file&&!storyText.trim()){setError("Write something or choose a photo/video for your story.");return;}setStoryPosting(true);try{let url=null,type="text";if(file){url=await uploadMedia("stories",file);type=file.type.startsWith("video/")?"video":"image";}const payload={user_id:user.id,media_url:url,media_type:type,text_content:storyText.trim()||null,text_background:storyBackground,expires_at:new Date(Date.now()+24*60*60*1000).toISOString()};const {data,error:e}=await supabase.from("stories").insert(payload).select("id").single();if(e)throw e;await notifyAudience("new_story",`${displayName} shared a new story.`,data.id,"public");setStoryComposerOpen(false);setStoryText("");setStoryFile(null);playPublishSound();setPublishToast("Your story is published!");window.setTimeout(()=>setPublishToast(""),3800);await loadSocial();}catch(e){setError(e.message);}finally{setStoryPosting(false);}};
   const addReel=async file=>{
     if(!file)return;
     if(!user){openAuth("login");return;}
@@ -495,14 +519,15 @@ export default function App() {
       const url=await uploadMedia("reels",file);
       const {data,error:e}=await supabase.from("reels").insert({user_id:user.id,video_url:url,caption:""}).select("id").single();
       if(e)throw e;
-      await notifyAudience("new_reel",`${displayName} shared a new Reel.`,data.id,"public");
+      await notifyAudience("new_reel",`${displayName} shared a new Reel.`,data.id,"public");playPublishSound();setPublishToast("Your Reel is published!");window.setTimeout(()=>setPublishToast(""),3800);
       await loadSocial();
     }catch(e){setError(e.message);}
   };
 
   const loadMessages=async conversationId=>{if(!conversationId)return;const {data,error:e}=await supabase.from("messages").select("*").eq("conversation_id",conversationId).order("created_at",{ascending:true}).limit(200);if(e)setError(e.message);else setMessages(data||[]);};
-  const startChat=async otherId=>{if(!user){openAuth("login");return;}const {data,error:e}=await supabase.rpc("synmeet_get_direct_conversation",{other_user:otherId});if(e){setError(e.message);return;}await loadConversations();setActiveConversation(data);go("Messages");loadMessages(data);};
-  const sendMessage=async e=>{e.preventDefault();if(!messageText.trim()||!activeConversation)return;const {error:e2}=await supabase.from("messages").insert({conversation_id:activeConversation,sender_id:user.id,content:messageText.trim()});if(e2)setError(e2.message);else{setMessageText("");loadMessages(activeConversation);}};
+  const startChat=async otherId=>{if(!user){openAuth("login");return;}if(!isFriend(otherId)){setError("You can message friends only. Send a friend request first.");return;}if(blockedUsers.some(x=>x.blocked_id===otherId)){setError("Unblock this account before messaging.");return;}const {data,error:e}=await supabase.rpc("synmeet_get_direct_conversation",{other_user:otherId});if(e){setError(e.message);return;}await loadConversations();setActiveConversation(data);go("Messages");loadMessages(data);};
+  const sendMessage=async e=>{e.preventDefault();if(!messageText.trim()||!activeConversation)return;const {error:e2}=await supabase.from("messages").insert({conversation_id:activeConversation,sender_id:user.id,content:messageText.trim()});if(e2)setError(e2.message);else{setMessageText("");setShowMessageEmoji(false);loadMessages(activeConversation);}};
+  const sendChatPhoto=async file=>{if(!file||!activeConversation)return;if(!user){openAuth("login");return;}if(!file.type.startsWith("image/")){setError("Please choose an image file.");return;}if(file.size>10*1024*1024){setError("Image must be 10 MB or smaller.");return;}try{const url=await uploadMedia("posts",file);const content=`[[synmeet-image]]${url}`;const {error:e}=await supabase.from("messages").insert({conversation_id:activeConversation,sender_id:user.id,content});if(e)throw e;setShowMessageEmoji(false);await loadMessages(activeConversation);}catch(err){setError(`Could not send photo: ${err.message}`);}};
   const createGroup=async e=>{e.preventDefault();if(!user){openAuth("login");return;}if(!groupName.trim())return;const {data,error:e2}=await supabase.from("social_groups").insert({owner_id:user.id,name:groupName.trim(),description:groupDescription.trim(),privacy:groupPrivacy}).select().single();if(e2){setError(e2.message);return;}const {error:me}=await supabase.from("group_members").insert({group_id:data.id,user_id:user.id,role:"owner"});if(me)setError(me.message);setGroupName("");setGroupDescription("");loadSocial();};
   const joinGroup=async id=>{const {error:e}=await supabase.from("group_members").insert({group_id:id,user_id:user.id,role:"member"});if(e)setError(e.message);else loadSocial();};
   const markRead=async id=>{const {error:e}=await supabase.from("notifications").update({is_read:true}).eq("id",id).eq("user_id",user.id);if(e)setError(e.message);else loadSocial();};
@@ -511,272 +536,134 @@ export default function App() {
   const myFriends=useMemo(()=>friends.filter(f=>f.sender_id===user?.id||f.receiver_id===user?.id),[friends,user?.id]);
   const unread=notifications.filter(n=>!n.is_read).length;
   const isFriend=id=>myFriends.some(f=>f.sender_id===id||f.receiver_id===id);
+  const relationshipFor=id=>friends.find(f=>(f.sender_id===id&&f.receiver_id===user?.id)||(f.receiver_id===id&&f.sender_id===user?.id))||incoming.find(f=>f.sender_id===id)||outgoing.find(f=>f.receiver_id===id);
   const userMembership=id=>groupMembers.find(m=>m.group_id===id);
 
   const PostCard=({post})=>{
-    const [commentText,setCommentText]=useState("");const [editing,setEditing]=useState(false);
-    const postArticleRef=useRef(null);
+    const postElement=useRef(null);
     useEffect(()=>{
-      const node=postArticleRef.current;
-      if(!node)return;
-      const observer=new IntersectionObserver(entries=>{
-        if(entries.some(entry=>entry.isIntersecting&&entry.intersectionRatio>=0.5))recordPostView(post);
-      },{threshold:[0.5]});
-      observer.observe(node);
-      return()=>observer.disconnect();
-    },[post.id]);const [editText,setEditText]=useState(post.content||"");const [showComments,setShowComments]=useState(false);const author=post.author||{};const mine=reactions[post.id];const list=comments[post.id]||[];const media=post.media_urls?.length?post.media_urls:(post.image_url?[post.image_url]:[]);
-    return <article ref={postArticleRef} className="post-card"><header className="post-head"><Avatar src={author.avatar_url} name={author.full_name} verified={author.is_verified}/><div className="post-author"><strong>{author.full_name||"SynMeet member"} {author.is_verified&&<VerifiedBadge/>}</strong><span>{author.username?`@${author.username} · `:""}{fmt(post.created_at)} · {post.audience||"public"}</span></div>
+      if(!user||post.user_id===user.id)return;
+      const viewKey=`${user.id}:${post.id}`;if(viewedPostsRef.current.has(viewKey))return;
+      const node=postElement.current;if(!node)return;
+      const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
+        if(entry.isIntersecting&&entry.intersectionRatio>=0.55&&!viewedPostsRef.current.has(viewKey)){
+          viewedPostsRef.current.add(viewKey);
+          supabase.from("post_views").upsert({post_id:post.id,user_id:user.id},{onConflict:"post_id,user_id",ignoreDuplicates:true}).select("id").then(({data,error:e})=>{if(e)setError(e.message);else if(data?.length)setPostStats(prev=>({...prev,[post.id]:{likes:prev[post.id]?.likes||0,views:(prev[post.id]?.views||0)+1}}));});
+        }
+      }),{threshold:[0.25,0.55,0.8]});
+      observer.observe(node);return()=>observer.disconnect();
+    },[post.id,user?.id]);
+    const [commentText,setCommentText]=useState("");const [replyTo,setReplyTo]=useState(null);const [editing,setEditing]=useState(false);const [editText,setEditText]=useState(post.content||"");const [showComments,setShowComments]=useState(false);const author=post.author||{};const mine=reactions[post.id];const list=comments[post.id]||[];const media=post.media_urls?.length?post.media_urls:(post.image_url?[post.image_url]:[]);
+    return <article ref={postElement} className="post-card"><header className="post-head"><button className="profile-open-avatar" onClick={()=>openUserProfile(post.user_id)} aria-label="Open profile"><Avatar src={author.avatar_url} name={author.full_name} verified={author.is_verified}/></button><div className="post-author"><strong><button className="author-link" onClick={()=>openUserProfile(post.user_id)}>{author.full_name||"SynMeet member"}</button> {author.is_verified&&<BadgeCheck className="verified-badge" title="Verified"/>}</strong><span>{author.username?`@${author.username} · `:""}{fmt(post.created_at)} · {post.audience||"public"}</span></div>
       {post.user_id===user?.id&&<div className="post-menu-wrap"><button className="icon-btn" onClick={()=>setEditing(v=>!v)}><MoreHorizontal/></button>{editing&&<div className="post-menu"><button onClick={()=>setEditing("edit")}><Edit3 size={15}/> Edit</button><button className="danger-text" onClick={()=>deletePost(post.id)}><Trash2 size={15}/> Delete</button></div>}</div>}</header>
       {editing==="edit"&&<div className="edit-inline"><textarea value={editText} onChange={e=>setEditText(e.target.value)}/><button className="primary" onClick={()=>{editPost(post.id,editText);setEditing(false);}}>Save</button></div>}
-      {post.content&&<p className={`post-text text-font-${post.text_font||"clean"}`} style={post.text_background?{background:post.text_background,color:"#fff",padding:"24px 16px",borderRadius:12,textAlign:"center",fontSize:24,fontWeight:700,minHeight:110,display:"grid",placeItems:"center"}:undefined}>{post.content}</p>}{post.feeling&&<p className="muted small">Feeling {post.feeling}</p>}
+      {post.content&&<p className={`post-text post-text-${post.text_background||"plain"} post-font-${post.text_font||"default"}`}>{post.content}</p>}{post.feeling&&<p className="muted small">Feeling {post.feeling}</p>}
       {media.length>0&&<div className="post-media-grid">{media.map((src,i)=>{
         const isVideo=/\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(src);
         return isVideo
-          ? <AutoPlayVideo key={src+i} src={src} style={{display:"block",width:"100%",maxHeight:600,objectFit:"contain",background:"#000",borderRadius:10,filter:post.media_filter||"none"}} />
-          : <img key={src+i} src={src} alt="Post media" style={{filter:post.media_filter||"none"}}/>;
+          ? <video key={src+i} src={src} controls playsInline preload="metadata" className="post-video" style={{display:"block",width:"100%",maxHeight:600,objectFit:"contain",background:"#000",borderRadius:10}} />
+          : <img key={src+i} src={src} alt="Post media"/>;
       })}</div>}
-      <div className="post-stats"><span>{REACTION_ICON[mine]||"👍"} {Object.keys(reactions).includes(post.id)?"You reacted":"Reactions"} · {list.length} comments · <span className="view-count">◉ {viewCounts[`post:${post.id}`]||0} views</span></span><button onClick={()=>setShowComments(v=>!v)}>View comments</button></div>
-      <div className="post-actions"><div className="reaction-wrap"><button className={mine?"active":""} onClick={()=>react(post.id,mine?"like":"like")}><Heart size={18}/> {mine?REACTION_ICON[mine]+" "+mine:"Like"}</button><select aria-label="Choose reaction" value={mine||""} onChange={e=>react(post.id,e.target.value)}><option value="">React…</option>{REACTIONS.map(r=><option key={r} value={r}>{REACTION_ICON[r]} {r}</option>)}</select></div><button onClick={()=>setShowComments(v=>!v)}><MessageCircle size={18}/> Comment</button><button onClick={()=>sharePost(post)}><Share2 size={18}/> Share</button><button className={savedIds.includes(post.id)?"active":""} onClick={()=>savePost(post.id)}><Bookmark size={18}/> Save</button></div>
-      {showComments&&<div className="comments">{list.map(c=><div className="comment" key={c.id}><div className="comment-bubble"><strong>{c.user_id===user?.id?"You":"Member"}</strong><p>{c.content}</p><small>{fmt(c.created_at)}</small></div>{c.user_id===user?.id&&<button className="tiny-icon" onClick={()=>deleteComment(c.id)}><Trash2 size={14}/></button>}</div>)}<form className="comment-form" onSubmit={e=>{e.preventDefault();if(commentText.trim()){comment(post.id,commentText.trim());setCommentText("");}}}><input value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="Write a comment…"/><button className="send-btn"><Send size={16}/></button></form></div>}
+      <div className="post-stats"><span>{REACTION_ICON[mine]||"👍"} {postStats[post.id]?.likes||0} likes · {list.length} comments · {postStats[post.id]?.views||0} views</span><button onClick={()=>setShowComments(v=>!v)}>View comments</button></div>
+      <div className="post-actions"><div className="reaction-wrap"><button className={mine?"active":""} onClick={()=>react(post.id,mine?"like":"like")}><Heart size={18}/> {mine?REACTION_ICON[mine]+" "+mine:"Like"}</button><select aria-label="Choose reaction" value={mine||""} onChange={e=>react(post.id,e.target.value)}><option value="">React…</option>{REACTIONS.map(r=><option key={r} value={r}>{REACTION_ICON[r]} {r}</option>)}</select></div><button onClick={()=>setShowComments(v=>!v)}><MessageCircle size={18}/> Comment</button><button onClick={()=>sharePost(post)}><Share2 size={18}/> Share</button><button onClick={()=>addPostToStory(post)}><Plus size={18}/> Story</button><button className={savedIds.includes(post.id)?"active":""} onClick={()=>savePost(post.id)}><Bookmark size={18}/> Save</button></div>
+      {showComments&&<div className="comments">{list.filter(c=>!c.parent_id).map(c=><div className="comment" key={c.id}><div className="comment-bubble"><strong>{c.user_id===user?.id?"You":"Member"}</strong><p>{c.content}</p><small>{fmt(c.created_at)}</small><button className="comment-reply" onClick={()=>setReplyTo(replyTo===c.id?null:c.id)}>Reply</button>{list.filter(r=>r.parent_id===c.id).map(r=><div className="comment-reply-bubble" key={r.id}><strong>{r.user_id===user?.id?"You":"Member"}</strong><p>{r.content}</p><small>{fmt(r.created_at)}</small>{r.user_id===user?.id&&<button onClick={()=>deleteComment(r.id)}>Delete</button>}</div>)}{replyTo===c.id&&<form className="comment-form" onSubmit={e=>{e.preventDefault();if(commentText.trim()){comment(post.id,commentText.trim(),c.id);setCommentText("");setReplyTo(null);}}}><input value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="Write a reply…"/><button className="send-btn"><Send size={16}/></button></form>}</div>{c.user_id===user?.id&&<button className="tiny-icon" onClick={()=>deleteComment(c.id)}><Trash2 size={14}/></button>}</div>)}<form className="comment-form" onSubmit={e=>{e.preventDefault();if(commentText.trim()){comment(post.id,commentText.trim());setCommentText("");}}}><input value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="Write a comment…"/><button className="send-btn"><Send size={16}/></button></form></div>}
     </article>;
   };
 
-  const renderFeed=()=> <>
-    <div className="stories-strip">
-      <button className="story-create" onClick={()=>startStoryEditor()}><span className="story-create-plus"><Plus/></span><b>Create story</b></button>
-      {stories.slice(0,8).map((s,i)=>{const author=storyProfiles[s.user_id]||{};return <button className={`story-chip ${viewedStoryIds.includes(s.id)?"story-viewed":"story-unviewed"}`} key={s.id} onClick={()=>openStory(i)}>
-        {s.media_url?<img className="story-cover" src={s.media_url} alt="" style={{filter:s.filter_style||"none"}} onError={e=>retryStoryImage(s,e)}/>:<span className="story-text-thumb" style={{background:s.background||"linear-gradient(135deg,#1877f2,#8b5cf6)"}}>{s.caption||"Text story"}</span>}
-        <span className="story-owner-avatar"><Avatar size={34} src={author.avatar_url} name={author.full_name||"SynMeet member"} verified={author.is_verified}/></span>
-        <span className="story-owner-name">{s.user_id===user?.id?"Your story":(author.full_name||"SynMeet member")}</span>
-      </button>;})}
-    </div>
-    <section className="composer composer-collapsed">
-      <div className="composer-collapsed-row"><Avatar src={profile?.avatar_url} name={displayName} verified={profile?.is_verified}/>
-        <button type="button" className="composer-open-trigger" onClick={()=>user?setComposerOpen(true):openAuth("login")}>What's on your mind, {displayName}? </button>
-      </div>
-      <div className="composer-divider-line"/>
-      <div className="composer-quick-actions"><button type="button" onClick={()=>user?setComposerOpen(true):openAuth("login")}><ImageIcon size={19}/> Photo/video</button><button type="button" onClick={()=>user?setComposerOpen(true):openAuth("login")}><Smile size={19}/> Feeling/activity</button></div>
-    </section>
-    {composerOpen&&<div className="overlay composer-overlay" onMouseDown={e=>e.target===e.currentTarget&&!posting&&setComposerOpen(false)}>
-      <section className="post-editor-modal" role="dialog" aria-modal="true" aria-label="Create post">
-        <header><h2>Create post</h2><button type="button" className="icon-btn" onClick={()=>setComposerOpen(false)} disabled={posting}><X/></button></header>
-        <div className="post-editor-author"><Avatar src={profile?.avatar_url} name={displayName} verified={profile?.is_verified}/><div><b>{displayName}</b><select value={audience} onChange={e=>setAudience(e.target.value)}><option value="public">🌐 Public</option><option value="friends">👥 Friends</option><option value="private">🔒 Only me</option></select></div></div>
-        <form onSubmit={publish}>
-          <textarea className={`post-editor-textarea text-font-${postFont}`} value={postText} onChange={e=>setPostText(e.target.value)} placeholder={`What's on your mind, ${displayName}?`} maxLength={5000} autoFocus style={postBackground?{background:postBackground,color:"#fff",fontWeight:700}:undefined}/>
-          <div className="post-editor-count">{postText.length}/5000</div>
-          {postFiles.length>0&&<div className="selected-files">{postFiles.map((f,i)=><span key={i}>{f.name}</span>)}</div>}
-          <div className="post-editor-options">
-            <label><ImageIcon size={18}/> Photo/video<input ref={postInput} hidden type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple onChange={e=>setPostFiles(Array.from(e.target.files||[]).slice(0,10))}/></label>
-            <label>Background<select value={postBackground} onChange={e=>setPostBackground(e.target.value)}><option value="">None</option><option value="linear-gradient(135deg,#1877f2,#8b5cf6)">Blue / Purple</option><option value="linear-gradient(135deg,#ff416c,#ff4b2b)">Pink / Red</option><option value="linear-gradient(135deg,#11998e,#38ef7d)">Green</option><option value="linear-gradient(135deg,#232526,#414345)">Dark</option><option value="linear-gradient(135deg,#f7971e,#ffd200)">Orange / Yellow</option></select></label>
-            <label>Text style<select value={postFont} onChange={e=>setPostFont(e.target.value)}><option value="clean">Clean</option><option value="serif">Serif</option><option value="bold">Bold</option><option value="rounded">Rounded</option></select></label>
-            <label>Media filter<select value={postFilter} onChange={e=>setPostFilter(e.target.value)}><option value="none">Original</option><option value="grayscale(1)">B&W</option><option value="sepia(.65)">Vintage</option><option value="saturate(1.6)">Vivid</option><option value="contrast(1.2) brightness(1.05)">Bright</option></select></label>
-          </div>
-          <button className="primary post-editor-publish" disabled={posting||(!postText.trim()&&!postFiles.length)}>{posting?"Publishing…":"Publish"}</button>
-        </form>
-      </section>
-    </div>}
+  const renderFeed=()=> <><div className="stories-strip"><button className="story-create" onClick={()=>user?setStoryComposerOpen(true):openAuth("login")}><Plus/>Create story</button>{Object.values(stories.filter(s=>!s.expires_at||new Date(s.expires_at)>new Date()).reduce((groups,s)=>{(groups[s.user_id]??=[]).push(s);return groups;},{})).map(group=>{const s=group[0],i=stories.findIndex(x=>x.id===s.id),owner=s.user_id===user?.id?profile:(s.author||{});return <button className="story-chip story-group-chip" key={s.user_id} onClick={()=>openStory(i)}>{s.media_type==="text"?<strong className={`story-text-thumb bg-${s.text_background||"plain"}`}>{(s.text_content||"").slice(0,34)}</strong>:s.media_type==="video"?<video src={s.media_url} muted playsInline preload="metadata"/>:<img src={s.media_url||""} alt="" onError={e=>retryStoryImage(s,e)}/>}<span className="story-owner-avatar"><Avatar size={30} src={owner?.avatar_url} name={owner?.full_name}/></span><span className="story-group-name">{owner?.full_name|| (s.user_id===user?.id?"Your story":"Story")} · {group.length}</span></button>;})}</div>
+    <div className="composer composer-launcher"><div className="composer-row"><Avatar src={profile?.avatar_url} name={displayName} verified={profile?.is_verified}/><button type="button" className="composer-prompt" onClick={()=>user?setComposerOpen(true):openAuth("login")}>{user?`What's on your mind, ${displayName.split(" ")[0]}?`:"Sign in to share a post"}</button></div><div className="composer-launch-actions"><button type="button" onClick={()=>user?setComposerOpen(true):openAuth("login")}><ImageIcon size={18}/> Photo</button><button type="button" onClick={()=>user?videoInput.current?.click():openAuth("login")}><Video size={18}/> Video</button><button type="button" onClick={()=>user?reelInput.current?.click():openAuth("login")}><Play size={18}/> Reel</button></div></div>
     <div className="posts-list">
       {loading?<div className="loading">Loading feed…</div>:(()=>{
         const timeline=[
           ...filteredPosts.filter(p=>p.post_type!=="reel").map(p=>({...p,feedKind:"post"})),
           ...reels.map(r=>({...r,feedKind:"reel"}))
-        ].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+        ].sort((a,b)=>{const score=item=>{const age=Math.max(0,(Date.now()-new Date(item.created_at).getTime())/3600000);const connection=item.user_id===user?.id?3:isFriend(item.user_id)?2:following.includes(item.user_id)?1:0;return connection*24+Math.max(0,72-age);};return score(b)-score(a)||new Date(b.created_at)-new Date(a.created_at);});
         return timeline.map(item=>item.feedKind==="reel"?
-          <article className="post-card reel-feed-card" key={`reel-${item.id}`} ref={node=>{
-            if(!node)return;
-            const key=`reel-observer-${item.id}`;
-            if(node.dataset.viewObserver===key)return;
-            node.dataset.viewObserver=key;
-            const observer=new IntersectionObserver(entries=>{
-              if(entries.some(entry=>entry.isIntersecting&&entry.intersectionRatio>=0.5))recordReelView(item);
-            },{threshold:[0.5]});
-            observer.observe(node);
-          }}>
+          <article className="post-card reel-feed-card" key={`reel-${item.id}`}>
             <header className="post-head">
               <Avatar src={item.author?.avatar_url} name={item.author?.full_name} verified={item.author?.is_verified}/>
-              <div className="post-author"><strong>{item.author?.full_name||"SynMeet member"} {item.author?.is_verified&&<VerifiedBadge/>}</strong><span>{item.author?.username?`@${item.author.username} · `:""}{fmt(item.created_at)} · Reel</span></div>
+              <div className="post-author"><strong><button className="author-link" onClick={()=>openUserProfile(item.user_id)}>{item.author?.full_name||"SynMeet member"}</button> {item.author?.is_verified&&<BadgeCheck className="verified-badge"/>}</strong><span>{item.author?.username?`@${item.author.username} · `:""}{fmt(item.created_at)} · Reel</span></div>
             </header>
             {item.caption&&<p className="post-text">{item.caption}</p>}
-            <button type="button" className="reel-feed-preview" onClick={()=>openReel(item)} aria-label="Open this Reel">
-              <video src={item.video_url} preload="metadata" muted playsInline/>
-              <span className="reel-preview-play"><Play fill="currentColor"/></span>
-              <span className="reel-preview-hint">Open Reel</span>
-            </button>
-            <div className="post-stats"><span className="view-count">◉ {viewCounts[`reel:${item.id}`]||0} views</span></div>
+            <button className="reel-home-preview" onClick={()=>go("Reels")}><video src={item.video_url} muted playsInline preload="metadata" className="post-video"/><span><Play/> Watch Reels · {item.view_count||0} views</span></button><div className="post-actions"><button onClick={()=>addPostToStory(item)}><Plus size={18}/> Story</button><button onClick={()=>openShare("reel",item)}><Share2 size={18}/> Share</button><button onClick={()=>openUserProfile(item.user_id)}><UserRound size={18}/> Profile</button></div>
           </article>
           :<PostCard key={`post-${item.id}`} post={item}/>);
       })()}
       {!loading&&!filteredPosts.length&&!reels.length&&<div className="empty-state"><Users/><h3>Your feed is ready</h3><p>Follow people or add friends to see their updates.</p></div>}
     </div></>;
 
-  if(showSplash){
-    return <div className="synmeet-splash" aria-label="SynMeet loading">
-      <img src={synmeetLogo} alt="SynMeet"/>
+  if(showSplash||!authReady){
+    return <div className={`synmeet-splash ${dark?"dark":""}`} aria-label="SynMeet loading">
+      <div className="splash-brand"><img src={synmeetLogo} alt="SynMeet logo"/></div>
+    </div>;
+  }
+
+  // Hard authentication gate: no part of the social app is rendered until a user signs in.
+  if(!user){
+    return <div className={`app-shell auth-required ${dark?"dark":""}`}>
+      <AuthModal mode={authMode} setMode={setAuthMode} onClose={()=>{}} onSubmit={authSubmit} busy={authBusy} error={authError} message={authMessage} name={authName} setName={setAuthName} email={email} setEmail={setEmail} password={password} setPassword={setPassword} locked/>
     </div>;
   }
 
   return <div className={`app-shell ${dark?"dark":""}`}>
-
-    <style>{`
-      @keyframes synmeet-story-spin { to { transform: rotate(360deg); } }
-
-      .creator-tools{display:flex;gap:10px;flex-wrap:wrap;padding:10px 0;align-items:center}
-      .creator-tools label{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted,#65676b)}
-      .creator-tools select{max-width:150px;padding:7px;border:1px solid var(--border,#ddd);border-radius:8px;background:var(--surface,#fff);color:inherit}
-      .story-editor-modal{width:min(560px,94vw);max-height:92vh;overflow:auto;background:var(--surface,#fff);color:var(--text,#1c1e21);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
-      .story-editor-modal header{display:flex;align-items:center;justify-content:space-between}
-      .story-editor-modal h2{margin:0;font-size:20px}
-      .story-editor-preview{position:relative;width:100%;aspect-ratio:9/14;max-height:420px;border-radius:14px;overflow:hidden;display:grid;place-items:center;color:white;text-align:center;padding:22px}
-      .story-editor-preview img,.story-editor-preview video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-      .story-editor-text{position:relative;z-index:1;color:white;font-size:28px;font-weight:700;text-shadow:0 2px 8px #0008;white-space:pre-wrap;overflow-wrap:anywhere}
-      .story-editor-modal textarea{width:100%;min-height:76px;padding:12px;border:1px solid var(--border,#ddd);border-radius:10px;background:var(--surface,#fff);color:inherit;resize:vertical}
-      .story-editor-actions{display:flex;justify-content:space-between;gap:10px}
-      .story-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-      .story-tools label{display:flex;flex-direction:column;align-items:stretch}
-      .story-tools select{max-width:none}
-      .story-text-only{width:100%;height:100%;display:grid;place-items:center;color:#fff;font-size:30px;font-weight:700;text-align:center;padding:30px;white-space:pre-wrap}
-      .story-caption-overlay{position:absolute;z-index:2;left:8%;right:8%;bottom:16%;padding:12px;color:#fff;text-align:center;font-size:25px;font-weight:700;text-shadow:0 2px 8px #000}
-      .story-font-serif,.text-font-serif{font-family:Georgia,serif}
-      .story-font-bold,.text-font-bold{font-weight:900;letter-spacing:.02em}
-      .story-font-rounded,.text-font-rounded{font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif}
-      .story-text-thumb{width:100%;height:100%;display:grid;place-items:center;color:white;font-weight:800;font-size:14px;padding:6px;text-align:center;overflow:hidden}
-      @media(max-width:600px){.story-tools{grid-template-columns:1fr}.story-editor-actions{flex-direction:column}.creator-tools label{font-size:11px}}
-
-
-      .reel-feed-preview{position:relative;display:block;width:100%;padding:0;border:0;border-radius:12px;overflow:hidden;background:#080808;cursor:pointer}
-      .reel-feed-preview video{display:block;width:100%;max-height:520px;aspect-ratio:9/12;object-fit:contain;background:#080808}
-      .reel-preview-play{position:absolute;inset:0;display:grid;place-items:center;color:white;filter:drop-shadow(0 2px 8px #000)}
-      .reel-preview-play svg{width:56px;height:56px}
-      .reel-preview-hint{position:absolute;bottom:12px;left:12px;color:#fff;background:#0009;padding:5px 9px;border-radius:20px;font-size:12px}
-      .reel-viewer-layout{display:grid;grid-template-columns:minmax(0,1fr) 68px minmax(220px,280px);gap:12px;align-items:stretch;max-width:1050px;margin:0 auto}
-      .reel-viewer-stage{position:relative;background:#050505;border-radius:14px;min-height:70vh;display:grid;place-items:center;overflow:hidden}
-      .reel-full-video{width:100%;height:78vh;max-height:850px;object-fit:contain;background:#050505}
-      .reel-viewer-caption{position:absolute;bottom:12px;left:14px;right:14px;color:#fff;text-shadow:0 1px 5px #000}
-      .reel-side-actions{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
-      .reel-side-actions button{display:flex;flex-direction:column;align-items:center;gap:5px;border:0;background:transparent;color:inherit;cursor:pointer;font-size:12px}
-      .reel-side-actions button svg{width:28px;height:28px}
-      .reel-side-actions button.liked{color:#e1306c}
-      .reel-comments-panel{background:var(--surface,#fff);border-radius:12px;padding:12px;display:flex;flex-direction:column;min-height:250px;max-height:78vh}
-      .reel-comments-panel h3{margin:0 0 10px}
-      .reel-comments-list{overflow:auto;flex:1}
-      .reel-comments-list p{font-size:13px;border-bottom:1px solid var(--border,#eee);padding:7px 0}
-      .reel-comments-panel form{display:flex;gap:6px}
-      .reel-comments-panel input{min-width:0;flex:1;border:1px solid var(--border,#ddd);border-radius:20px;padding:9px}
-      .reel-grid-tile{position:relative;border:0;padding:0;background:#050505;border-radius:10px;overflow:hidden;cursor:pointer}
-      .reel-grid-tile video{width:100%;aspect-ratio:9/14;object-fit:cover;display:block}
-      .reel-grid-tile>span{position:absolute;inset:0;display:grid;place-items:center;color:white}
-      .reel-grid-tile svg{width:34px;height:34px;filter:drop-shadow(0 2px 4px #000)}
-      @media(max-width:850px){.reel-viewer-layout{grid-template-columns:minmax(0,1fr) 54px}.reel-comments-panel{grid-column:1/-1;max-height:260px}.reel-full-video{height:72vh}}
-      @media(max-width:560px){.reel-viewer-layout{grid-template-columns:minmax(0,1fr) 48px;gap:6px}.reel-viewer-stage{min-height:60vh}.reel-full-video{height:68vh}.reel-side-actions{gap:16px}}
-\n      .reels-page{width:100%;max-width:100%;}
-      .reels-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;}
-      .reels-scroll-feed{height:calc(100vh - 190px);min-height:520px;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:thin;display:flex;flex-direction:column;gap:14px;align-items:center;padding:4px 8px 18px;}
-      .reel-feed-screen{width:min(100%,460px);height:calc(100vh - 205px);min-height:500px;flex:0 0 auto;scroll-snap-align:start;scroll-snap-stop:always;background:#050505;border-radius:16px;overflow:hidden;}
-      .reel-screen-video{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#050505;overflow:hidden;}
-      .reel-screen-video .reel-full-video{width:100%;height:100%;max-height:none;object-fit:contain;background:#050505;}
-      .reel-screen-caption{position:absolute;left:14px;right:76px;bottom:18px;color:#fff;text-shadow:0 1px 5px #000;font-size:14px;pointer-events:none;}
-      .reel-screen-actions{position:absolute;right:12px;bottom:22px;display:flex;flex-direction:column;align-items:center;gap:18px;color:#fff;}
-      .reel-screen-actions button{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:#0005;color:#fff;border-radius:22px;padding:8px 7px;cursor:pointer;font-size:11px;}
-      .reel-screen-actions button svg{width:25px;height:25px;}
-      .reel-screen-actions button.liked{color:#ff4b70;}
-      .reels-key-hint{text-align:center;color:var(--muted,#65676b);font-size:12px;padding:8px;}
-      @media(max-width:600px){.reels-page{margin:0 -10px;width:calc(100% + 20px)}.reels-heading{padding:0 12px}.reels-scroll-feed{height:calc(100dvh - 142px);min-height:0;gap:0;padding:0;scroll-snap-type:y mandatory}.reel-feed-screen{width:100%;height:calc(100dvh - 142px);min-height:0;border-radius:0;scroll-snap-align:start}.reel-screen-video .reel-full-video{object-fit:contain}.reel-screen-actions{right:8px;bottom:18px}.reel-screen-caption{left:12px;right:68px;bottom:16px}.reels-key-hint{display:none}}
-
-      @keyframes synmeet-fade-up { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
-      @property --story-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
-      .story-chip { position:relative; isolation:isolate; border:3px solid transparent; }
-      .story-chip.story-unviewed {
-        background:
-          linear-gradient(var(--surface,#fff),var(--surface,#fff)) padding-box,
-          conic-gradient(from var(--story-angle),#ff3b8d,#ff9f0a,#ffe44d,#25d366,#00c7ff,#6c4dff,#ff3b8d) border-box;
-        animation: synmeet-story-border 3.2s linear infinite;
-      }
-      .story-chip.story-viewed { border:3px solid transparent; background:var(--surface,#fff); }
-      .story-chip img { display:block; position:relative; z-index:1; width:100%; height:100%; object-fit:cover; border-radius:12px; }
-      .story-chip .story-text-thumb { position:relative; z-index:1; }
-      .story-chip > span:last-child { position:relative; z-index:2; }
-      @keyframes synmeet-story-border { to { --story-angle:360deg; } }
-      .post-card, .section-card, .composer { animation:synmeet-fade-up .32s ease both; }
-      .view-count { color:var(--muted,#65676b); font-size:12px; white-space:nowrap; }
-      @media (prefers-reduced-motion:reduce) {
-        .story-chip.story-unviewed::before,.post-card,.section-card,.composer { animation:none!important; }
-      }
-    `}</style>
-
-    <header className="topbar"><div className="topbar-left"><button className="mobile-menu icon-btn" onClick={()=>setMenuOpen(v=>!v)}><Menu/></button><button className="brand" onClick={()=>go("Home")} aria-label="SynMeet home"><img className="brand-logo" src={synmeetMark} alt="" onError={e=>{e.currentTarget.style.display="none";e.currentTarget.parentElement?.classList.add("brand-logo-failed");}}/><span className="brand-word">SynMeet</span></button><div className="search-box"><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>e.key==="Enter"&&searchPeople()} placeholder="Search SynMeet"/><button onClick={searchPeople}><Search size={15}/></button></div></div>
+    {publishToast&&<div className="publish-toast" role="status"><span className="publish-toast-check">✓</span><span>{publishToast}</span></div>}
+    <header className="topbar"><div className="topbar-left"><button className="mobile-menu icon-btn" onClick={()=>setMenuOpen(v=>!v)}><Menu/></button><button className="brand" onClick={()=>go("Home")} aria-label="SynMeet home"><img className="brand-logo" src={synmeetMark} alt="" onError={e=>{e.currentTarget.style.display="none";e.currentTarget.parentElement?.classList.add("brand-logo-failed");}}/></button><div className="search-box"><Search size={18}/><input value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>e.key==="Enter"&&searchPeople()} placeholder="Search SynMeet"/><button onClick={searchPeople}><Search size={15}/></button></div></div>
       <nav className="top-tabs">{[["Home",Home],["Friends",Users],["Reels",Play],["Messages",MessageCircle]].map(([n,I])=><button key={n} className={page===n?"selected":""} onClick={()=>go(n)} title={n}><I/></button>)}</nav>
-      <div className="top-actions"><button className="icon-btn" onClick={()=>setDark(v=>!v)} title="Theme">{dark?<Sun/>:<Moon/>}</button><button className="icon-btn notification-btn" onClick={()=>go("Notifications")}><Bell/>{unread>0&&<i>{unread}</i>}</button><button className="profile-top" onClick={()=>user?go("Profile"):openAuth("login")}><Avatar size={34} src={profile?.avatar_url} name={displayName} verified={profile?.is_verified}/></button>{user?<button className="login-button" onClick={logout}><LogOut size={16}/> Logout</button>:<button className="login-button" onClick={()=>openAuth("login")}>Sign in</button>}</div>
+      <div className="top-actions"><div className="add-menu-wrap"><button className="primary add-main-button" onClick={()=>setAddMenuOpen(v=>!v)}><Plus size={18}/> Add</button>{addMenuOpen&&<div className="add-menu"><button onClick={()=>{setAddMenuOpen(false);go("Home");setComposerOpen(true);}}><Edit3 size={17}/> Create post</button><button onClick={()=>{setAddMenuOpen(false);go("Home");videoInput.current?.click();}}><Video size={17}/> Add video</button><button onClick={()=>{setAddMenuOpen(false);reelInput.current?.click();}}><Play size={17}/> Create reel</button></div>}</div><button className="icon-btn" onClick={()=>setDark(v=>!v)} title="Theme">{dark?<Sun/>:<Moon/>}</button><button className="icon-btn notification-btn" onClick={()=>go("Notifications")}><Bell/>{unread>0&&<i>{unread}</i>}</button><button className="profile-top" onClick={()=>user?go("Profile"):openAuth("login")}><Avatar size={34} src={profile?.avatar_url} name={displayName} verified={profile?.is_verified}/></button>{user?<button className="login-button" onClick={logout}><LogOut size={16}/> Logout</button>:<button className="login-button" onClick={()=>openAuth("login")}>Sign in</button>}</div>
     </header>
-    <div className="app-layout"><aside className={`left-sidebar ${menuOpen?"open":""}`}><button className="sidebar-user" onClick={()=>user?go("Profile"):openAuth("login")}><Avatar src={profile?.avatar_url} name={displayName}/><span><b>{user?displayName:"Sign in to SynMeet"}</b><small>View your profile</small></span></button><div className="side-label">MENU</div>{NAV.map(([n,I])=><button key={n} className={`nav-item ${page===n?"active":""}`} onClick={()=>go(n)}><I/><span>{n}</span>{n==="Notifications"&&unread>0&&<em>{unread}</em>}</button>)}<div className="sidebar-foot">SynMeet · Make connections meaningful.</div></aside>
+    <div className="app-layout"><aside className={`left-sidebar ${menuOpen?"open":""}`}><button className="sidebar-user" onClick={()=>user?go("Profile"):openAuth("login")}><Avatar src={profile?.avatar_url} name={displayName}/><span><b>{user?displayName:"Sign in to SynMeet"} {profile?.is_verified&&<BadgeCheck className="verified-badge"/>}</b><small>View your profile</small></span></button><div className="side-label">MENU</div>{NAV.map(([n,I])=><button key={n} className={`nav-item ${page===n?"active":""}`} onClick={()=>go(n)}><I/><span>{language==="bn"?({Home:"হোম",Friends:"বন্ধু",Messages:"বার্তা",Reels:"রিলস",Notifications:"নোটিফিকেশন",Explore:"খুঁজুন",Groups:"গ্রুপ",Saved:"সেভড",Memories:"স্মৃতি",Settings:"সেটিংস"}[n]||n):n}</span>{n==="Notifications"&&unread>0&&<em>{unread}</em>}</button>)}<div className="sidebar-foot">SynMeet · Make connections meaningful.</div></aside>
     <main className="main-content">{error&&<div className="error-banner">{error}<button onClick={()=>setError("")}><X size={16}/></button></div>}
       {page==="Home"&&renderFeed()}
-      {page==="Profile"&&<><div className="page-heading"><h1>My Profile</h1></div><section className="profile-card"><div className="cover-photo" style={{backgroundImage:profile?.cover_url?`url(${profile.cover_url})`:undefined}}><button className="cover-change" onClick={()=>coverInput.current?.click()}><Camera size={16}/> Change cover</button><input ref={coverInput} hidden type="file" accept="image/*" onChange={e=>uploadProfile("cover",e.target.files?.[0])}/></div><div className="profile-summary"><div className="profile-avatar-wrap"><Avatar size={104} src={profile?.avatar_url} name={displayName} verified={profile?.is_verified}/><button onClick={()=>avatarInput.current?.click()}><Camera size={16}/></button><input ref={avatarInput} hidden type="file" accept="image/*" onChange={e=>uploadProfile("avatar",e.target.files?.[0])}/></div><div className="profile-details"><h2>{displayName} {profile?.is_verified&&<><VerifiedBadge/> <span>Verified</span></>}</h2><p>{profile?.username?`@${profile.username}`:"Username not set"}</p><p>{profile?.bio||"Add a bio to your profile."}</p></div><button className="secondary edit-profile" onClick={()=>setProfileEdit(v=>!v)}><Edit3 size={16}/> Edit profile</button></div></section>
-        {profileEdit&&<form className="edit-profile-form" onSubmit={saveProfile}><label>Full name<input value={profileName} onChange={e=>setProfileName(e.target.value)} required/></label><label>Username<input value={username} onChange={e=>setUsername(e.target.value)}/></label><label>Bio<textarea value={bio} onChange={e=>setBio(e.target.value)}/></label><label className="inline-check"><input type="checkbox" checked={privacy} onChange={e=>setPrivacy(e.target.checked)}/> Private profile</label><button className="primary"><Save size={16}/> Save profile</button></form>}
-        <div className="profile-tabs"><button className="active">Posts</button><button onClick={()=>go("Friends")}>Friends ({myFriends.length})</button><button onClick={()=>go("Saved")}>Saved</button></div><div className="posts-list">{posts.filter(p=>p.user_id===user?.id).map(p=><PostCard key={p.id} post={p}/>)}</div></>}
-      {page==="Friends"&&<><div className="page-heading"><h1>Friends</h1><p>Find people and manage requests.</p></div><div className="section-card"><h3>Friend requests</h3>{incoming.length?incoming.map(r=><div className="person-row" key={r.id}><Avatar name={r.sender?.full_name} src={r.sender?.avatar_url}/><div className="person-info"><b>{r.sender?.full_name||"SynMeet member"}</b><small>@{r.sender?.username||"member"}</small></div><button className="primary" onClick={()=>answerRequest(r.id,"accepted")}>Accept</button><button className="secondary" onClick={()=>answerRequest(r.id,"rejected")}>Reject</button></div>):<p className="muted">No pending requests.</p>}</div><div className="section-card"><h3>People you may know</h3>{people.map(p=><div className="person-row" key={p.id}><Avatar src={p.avatar_url} name={p.full_name} verified={p.is_verified}/><div className="person-info"><b>{p.full_name} {p.is_verified&&<VerifiedBadge/>}</b><small>@{p.username||"member"}</small></div><button className="primary" onClick={()=>sendFriendRequest(p.id)}><UserPlus size={15}/> Add friend</button><button className="secondary" onClick={()=>follow(p.id)}>{following.includes(p.id)?"Following":"Follow"}</button><button className="secondary" onClick={()=>startChat(p.id)}>Message</button></div>)}{!people.length&&<p className="muted">Use search above to find people.</p>}</div><div className="section-card"><h3>Your friends</h3>{myFriends.map(f=><div className="person-row" key={f.id}><span>Friend connection</span><span className="muted">{fmt(f.created_at)}</span></div>)}{!myFriends.length&&<p className="muted">Your accepted friends will appear here.</p>}</div></>}
-      {page==="Explore"&&<><div className="page-heading"><h1>Search & Explore</h1></div><div className="section-card"><h3>People</h3>{people.map(p=><div className="person-row" key={p.id}><Avatar src={p.avatar_url} name={p.full_name} verified={p.is_verified}/><div className="person-info"><b>{p.full_name} {p.is_verified&&<VerifiedBadge/>}</b><small>@{p.username||"member"}</small></div><button className="primary" onClick={()=>sendFriendRequest(p.id)}>Add friend</button><button className="secondary" onClick={()=>startChat(p.id)}>Message</button><button className="secondary" onClick={()=>block(p.id)}>Block</button></div>)}</div><div className="posts-list">{filteredPosts.map(p=><PostCard key={p.id} post={p}/>)}</div></>}
+      {page==="Profile"&&<><div className="page-heading"><h1>My Profile</h1></div><section className="profile-card"><div className="cover-photo" style={{backgroundImage:profile?.cover_url?`url(${profile.cover_url})`:undefined}}><button className="cover-change" onClick={()=>coverInput.current?.click()}><Camera size={16}/> Change cover</button><input ref={coverInput} hidden type="file" accept="image/*" onChange={e=>uploadProfile("cover",e.target.files?.[0])}/></div><div className="profile-summary"><div className="profile-avatar-wrap"><Avatar size={104} src={profile?.avatar_url} name={displayName} verified={profile?.is_verified}/><button onClick={()=>avatarInput.current?.click()}><Camera size={16}/></button><input ref={avatarInput} hidden type="file" accept="image/*" onChange={e=>uploadProfile("avatar",e.target.files?.[0])}/></div><div className="profile-details"><h2>{displayName} {profile?.is_verified&&<BadgeCheck className="verified-badge" aria-label="Verified"/>}</h2><p>{profile?.username?`@${profile.username}`:"Username not set"}</p><p>{profile?.bio||"Add a bio to your profile."}</p>{profile?.hobby&&<p>Hobby: {profile.hobby}</p>}{profile?.public_email&&<p>Email: {profile.public_email}</p>}{profile?.address&&<p>Address: {profile.address}</p>}{profile?.school&&<p>School / Institute: {profile.school}</p>}{profile?.company&&<p>Company: {profile.company}</p>}{profile?.hometown&&<p>Hometown: {profile.hometown}</p>}</div><button className="secondary edit-profile" onClick={()=>setProfileEdit(v=>!v)}><Edit3 size={16}/> Edit profile</button></div></section>
+        {profileEdit&&<form className="edit-profile-form" onSubmit={saveProfile}><label>Full name<input value={profileName} onChange={e=>setProfileName(e.target.value)} required/></label><label>Username<input value={username} onChange={e=>setUsername(e.target.value)}/></label><label>Bio<textarea value={bio} onChange={e=>setBio(e.target.value)}/></label><label>Hobby<input value={hobby} onChange={e=>setHobby(e.target.value)}/></label><label>Public email<input type="email" value={publicEmail} onChange={e=>setPublicEmail(e.target.value)}/></label><label>Address<input value={address} onChange={e=>setAddress(e.target.value)}/></label><label>School / Institute<input value={school} onChange={e=>setSchool(e.target.value)}/></label><label>Company<input value={company} onChange={e=>setCompany(e.target.value)}/></label><label>Hometown<input value={hometown} onChange={e=>setHometown(e.target.value)}/></label><label className="inline-check"><input type="checkbox" checked={privacy} onChange={e=>setPrivacy(e.target.checked)}/> Private profile</label><button className="primary"><Save size={16}/> Save profile</button></form>}
+        <div className="profile-highlights">{highlightRows.map(h=><button className="profile-highlight" key={h.id} onClick={()=>openHighlight(h.stories)}><div className="highlight-cover">{h.stories?.media_type==="text"?<span>{(h.stories?.text_content||"").slice(0,30)}</span>:<img src={h.stories?.media_url||""} alt=""/>}</div><small>{h.title||"Highlight"}</small></button>)}</div><div className="profile-stats"><span><b>{profileCounts.friends}</b> Friends</span><span><b>{profileCounts.followers}</b> Followers</span><span><b>{profileCounts.following}</b> Following</span></div><div className="profile-toolbar"><button className="primary" onClick={()=>{setPostFiles([]);setPostText("");setComposerOpen(true);}}><Edit3/> Add post</button><button className="secondary" onClick={()=>videoInput.current?.click()}><Video/> Add video</button><button className="secondary" onClick={()=>reelInput.current?.click()}><Play/> Add reel</button><button className="secondary" onClick={()=>setHighlightPicker(true)}>＋ Add highlight</button><button className="secondary" onClick={async()=>{const next=!profile?.is_locked;const {data,error:e}=await supabase.from("profiles").update({is_locked:next}).eq("id",user.id).select().single();if(e)setError(e.message);else setProfile(data);}}><Lock/> {profile?.is_locked?"Unlock profile":"Lock profile"}</button></div>{profile?.is_locked&&<div className="profile-locked"><Lock/> You locked your profile.</div>}<div className="profile-tabs"><button className="active">Posts</button><button onClick={()=>go("Friends")}>Friends ({myFriends.length})</button><button onClick={()=>go("Saved")}>Saved</button></div><div className="posts-list">{[...posts.filter(p=>p.user_id===user?.id).map(p=>({...p,_kind:"post"})),...reels.filter(r=>r.user_id===user?.id).map(r=>({...r,_kind:"reel"}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(item=>item._kind==="reel"?<article className="post-card profile-reel-card" key={`my-reel-${item.id}`}><header className="post-head"><Avatar src={profile?.avatar_url} name={profile?.full_name} verified={profile?.is_verified}/><div className="post-author"><strong>{profile?.full_name||"You"} {profile?.is_verified&&<BadgeCheck className="verified-badge"/>}</strong><span>{fmt(item.created_at)} · Reel</span></div></header>{item.caption&&<p className="post-text">{item.caption}</p>}<button className="profile-reel-preview" onClick={()=>go("Reels")}><video src={item.video_url} muted playsInline preload="metadata"/><span><Play size={18}/> Watch Reel · {item.view_count||0} views</span></button><button className="secondary profile-reel-delete" onClick={()=>deleteReel(item.id)}><Trash2 size={15}/> Delete Reel</button></article>:<PostCard key={`my-post-${item.id}`} post={item}/>)}{!posts.some(p=>p.user_id===user?.id)&&!reels.some(r=>r.user_id===user?.id)&&<div className="empty-state"><Users/><h3>No posts or videos yet</h3></div>}</div></>}
+      {page==="UserProfile"&&selectedUser&&<><div className="page-heading"><button className="secondary" onClick={()=>go("Explore")}>← Back</button><h1>Profile</h1></div><section className="profile-card"><div className="cover-photo" style={{backgroundImage:selectedUser.cover_url?`url(${selectedUser.cover_url})`:undefined}}></div><div className="profile-summary"><div className="profile-avatar-wrap"><Avatar size={104} src={selectedUser.avatar_url} name={selectedUser.full_name} verified={selectedUser.is_verified}/></div><div className="profile-details"><h2>{selectedUser.full_name||"SynMeet member"} {selectedUser.is_verified&&<BadgeCheck className="verified-badge" aria-label="Verified"/>}</h2><p>{selectedUser.username?`@${selectedUser.username}`:""}</p><p>{selectedUser.bio||"No bio yet."}</p>{selectedUser.hobby&&<p>Hobby: {selectedUser.hobby}</p>}{selectedUser.public_email&&<p>Email: {selectedUser.public_email}</p>}{selectedUser.address&&<p>Address: {selectedUser.address}</p>}{selectedUser.school&&<p>School / Institute: {selectedUser.school}</p>}{selectedUser.company&&<p>Company: {selectedUser.company}</p>}{selectedUser.hometown&&<p>Hometown: {selectedUser.hometown}</p>}</div>{user&&<div className="profile-actions">{selectedRelationship?.status==="accepted"?<button className="secondary" disabled>✓ Friends</button>:selectedRelationship?.status==="pending"&&selectedRelationship.sender_id===user.id?<button className="secondary" disabled>Request sent</button>:selectedRelationship?.status==="pending"&&selectedRelationship.receiver_id===user.id?<button className="primary" onClick={()=>answerRequest(selectedRelationship.id,"accepted")}>Accept request</button>:<button className="primary" onClick={()=>sendFriendRequest(selectedUser.id)}><UserPlus size={16}/> Add friend</button>}{selectedRelationship?.status==="accepted"&&<button className="secondary" onClick={()=>startChat(selectedUser.id)}><MessageCircle size={16}/> Message</button>}<button className="secondary" onClick={()=>blockedUsers.some(x=>x.blocked_id===selectedUser.id)?unblock(selectedUser.id):block(selectedUser.id)}>{blockedUsers.some(x=>x.blocked_id===selectedUser.id)?"Unblock":"Block"}</button></div>}</div></section><div className="profile-stats"><span><b>{selectedCounts.friends}</b> Friends</span><span><b>{selectedCounts.followers}</b> Followers</span><span><b>{selectedCounts.following}</b> Following</span></div>{(selectedUser.is_locked||selectedUser.is_private)&&!isFriend(selectedUser.id)?<div className="profile-locked"><Lock/> This profile is locked. Add this person as a friend to see their posts.</div>:<div className="posts-list">{[...selectedUserPosts.map(p=>({...p,_kind:"post"})),...selectedUserReels.map(r=>({...r,_kind:"reel",content:r.caption||"",media_urls:r.video_url?[r.video_url]:[]}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(item=>item._kind==="reel"?<article className="post-card profile-reel-card" key={`profile-reel-${item.id}`}><header className="post-head"><Avatar src={selectedUser.avatar_url} name={selectedUser.full_name} verified={selectedUser.is_verified}/><div className="post-author"><strong>{selectedUser.full_name||"SynMeet member"} {selectedUser.is_verified&&<BadgeCheck className="verified-badge"/>}</strong><span>{fmt(item.created_at)} · Reel</span></div></header>{item.caption&&<p className="post-text">{item.caption}</p>}<button className="profile-reel-preview" onClick={()=>go("Reels")}><video src={item.video_url} muted playsInline preload="metadata"/><span><Play size={18}/> Watch Reel · {item.view_count||0} views</span></button><button className="secondary profile-reel-delete" onClick={()=>deleteReel(item.id)}><Trash2 size={15}/> Delete Reel</button></article>:<PostCard key={`profile-post-${item.id}`} post={{...item,author:selectedUser}}/>)}{!selectedUserPosts.length&&!selectedUserReels.length&&<div className="empty-state"><Users/><h3>No posts or videos yet</h3></div>}</div>}</>}
+      {page==="Friends"&&<><div className="page-heading"><h1>Friends</h1><p>Find people and manage requests.</p></div><div className="section-card"><h3>Friend requests</h3>{incoming.length?incoming.map(r=><div className="person-row" key={r.id}><button className="profile-open-avatar" onClick={()=>openUserProfile(r.sender_id)}><Avatar name={r.sender?.full_name} src={r.sender?.avatar_url}/></button><div className="person-info"><b><button className="author-link" onClick={()=>openUserProfile(r.sender_id)}>{r.sender?.full_name||"SynMeet member"}</button></b><small>@{r.sender?.username||"member"}</small></div><button className="primary" onClick={()=>answerRequest(r.id,"accepted")}>Accept</button><button className="secondary" onClick={()=>answerRequest(r.id,"rejected")}>Reject</button></div>):<p className="muted">No pending requests.</p>}</div><div className="section-card"><h3>People you may know</h3>{people.map(p=><div className="person-row" key={p.id}><button className="profile-open-avatar" onClick={()=>openUserProfile(p.id)}><Avatar src={p.avatar_url} name={p.full_name} verified={p.is_verified}/></button><div className="person-info"><b><button className="author-link" onClick={()=>openUserProfile(p.id)}>{p.full_name}</button> {p.is_verified&&<BadgeCheck className="verified-badge"/>}</b><small>@{p.username||"member"}</small></div><button className="primary" onClick={()=>sendFriendRequest(p.id)}><UserPlus size={15}/> {relationshipFor(p.id)?.status==="pending"&&relationshipFor(p.id)?.sender_id===user?.id?"Request sent":"Add friend"}</button><button className="secondary" onClick={()=>follow(p.id)}>{following.includes(p.id)?"Following":"Follow"}</button>{isFriend(p.id)&&<button className="secondary" onClick={()=>startChat(p.id)}>Message</button>}</div>)}{!people.length&&<p className="muted">Use search above to find people.</p>}</div><div className="section-card"><h3>Your friends</h3>{myFriends.map(f=>{const fid=f.sender_id===user?.id?f.receiver_id:f.sender_id;const fp=friendProfiles[fid]||{};return <div className="person-row" key={f.id}><button className="profile-open-avatar" onClick={()=>openUserProfile(fid)}><Avatar src={fp.avatar_url} name={fp.full_name}/></button><div className="person-info"><b><button className="author-link" onClick={()=>openUserProfile(fid)}>{fp.full_name||"SynMeet member"}</button></b><small>@{fp.username||"member"}</small></div><button className="secondary" onClick={()=>openUserProfile(fid)}>View profile</button></div>;})}{!myFriends.length&&<p className="muted">Your accepted friends will appear here.</p>}</div></>}
+      {page==="Explore"&&<><div className="page-heading"><h1>Search & Explore</h1></div><div className="section-card"><h3>People</h3>{people.map(p=><div className="person-row" key={p.id}><button className="profile-open-avatar" onClick={()=>openUserProfile(p.id)}><Avatar src={p.avatar_url} name={p.full_name} verified={p.is_verified}/></button><div className="person-info"><b><button className="author-link" onClick={()=>openUserProfile(p.id)}>{p.full_name}</button> {p.is_verified&&<BadgeCheck className="verified-badge"/>}</b><small>@{p.username||"member"}</small></div>{relationshipFor(p.id)?.status==="accepted"?<button className="secondary" disabled>Friends</button>:relationshipFor(p.id)?.status==="pending"&&relationshipFor(p.id)?.sender_id===user?.id?<button className="secondary" disabled>Request sent</button>:relationshipFor(p.id)?.status==="pending"?<button className="primary" onClick={()=>answerRequest(relationshipFor(p.id).id,"accepted")}>Confirm</button>:<button className="primary" onClick={()=>sendFriendRequest(p.id)}>Add friend</button>}{isFriend(p.id)&&<button className="secondary" onClick={()=>startChat(p.id)}>Message</button>}<button className="secondary" onClick={()=>block(p.id)}>Block</button></div>)}</div><div className="posts-list">{filteredPosts.map(p=><PostCard key={p.id} post={p}/>)}</div></>}
       {page==="Saved"&&<><div className="page-heading"><h1>Saved posts</h1></div><div className="posts-list">{posts.filter(p=>savedIds.includes(p.id)).map(p=><PostCard key={p.id} post={p}/>)}</div>{!savedIds.length&&<div className="empty-state"><Bookmark/><h3>No saved posts yet</h3></div>}</>}
       {page==="Notifications"&&<><div className="page-heading"><h1>Notifications</h1></div><div className="notification-list">{notifications.map(n=><button className={`notification-item ${!n.is_read?"unread":""}`} key={n.id} onClick={()=>markRead(n.id)}><span className="notification-symbol"><Bell/></span><span><strong>{n.message}</strong><small>{fmt(n.created_at)}</small></span>{!n.is_read&&<i>New</i>}</button>)}</div>{!notifications.length&&<div className="empty-state">No notifications yet.</div>}</>}
-      {page==="Messages"&&<><div className="page-heading"><h1>Messenger</h1></div><div className="messenger-layout"><aside className="conversation-list">{conversations.map(c=><button className={activeConversation===c.id?"selected":""} key={c.id} onClick={()=>{setActiveConversation(c.id);loadMessages(c.id);}}><Avatar name={c.title||c.other_profile?.full_name} src={c.other_profile?.avatar_url}/><span>{c.title||c.other_profile?.full_name||"Conversation"}</span></button>)}{!conversations.length&&<p className="muted">Start a chat from a person's profile or search results.</p>}</aside><section className="chat-panel">{activeConversation?<><div className="chat-messages">{messages.map(m=><div key={m.id} className={`chat-bubble ${m.sender_id===user?.id?"mine":""}`}>{m.deleted_at?"Message deleted":m.content}<small>{fmt(m.created_at)}</small></div>)}</div><form className="chat-compose" onSubmit={sendMessage}><input value={messageText} onChange={e=>setMessageText(e.target.value)} placeholder="Write a message…"/><button className="primary"><Send size={17}/></button></form></>:<div className="empty-state"><MessageCircle/><h3>Select a conversation</h3><p>Find a person in Search to start chatting.</p></div>}</section></div></>}
+      {page==="Messages"&&<><div className="page-heading"><h1>Messenger</h1></div><div className="messenger-layout"><aside className="conversation-list">{conversations.map(c=><div className={`conversation-item ${activeConversation===c.id?"selected":""}`} key={c.id}><button className="conversation-open" onClick={()=>{setActiveConversation(c.id);loadMessages(c.id);}}><Avatar name={c.title||c.other_profile?.full_name} src={c.other_profile?.avatar_url}/><span>{c.title||c.other_profile?.full_name||"Conversation"}</span></button><button className="chat-delete" title="Delete chat for me" onClick={()=>hideConversation(c.id)}><Trash2 size={15}/></button></div>)}{!conversations.length&&<p className="muted">Start a chat from a person's profile or search results.</p>}</aside><section className="chat-panel">{activeConversation?<><div className="chat-messages">{messages.map(m=>{const isPhoto=!m.deleted_at&&m.content?.startsWith("[[synmeet-image]]");const photoUrl=isPhoto?m.content.slice("[[synmeet-image]]".length):"";return <div key={m.id} className={`chat-bubble ${m.sender_id===user?.id?"mine":""}`}>{m.deleted_at?"Message deleted":isPhoto?<img className="chat-message-photo" src={photoUrl} alt="Photo message" loading="lazy"/>:m.content?.startsWith("Shared a post with you: ")||m.content?.startsWith("Shared a Reel with you: ")?<span>{m.content.split(": ")[0]}: <a href={m.content.split(": ").slice(1).join(": ")} target="_blank" rel="noreferrer">{m.content.split(": ").slice(1).join(": ")}</a></span>:m.content}<small>{fmt(m.created_at)}</small></div>;})}</div><form className="chat-compose" onSubmit={sendMessage}><button type="button" className="emoji-toggle" onClick={()=>setShowMessageEmoji(v=>!v)} aria-label="Choose emoji" title="Emoji"><Smile/></button><button type="button" className="chat-photo-toggle" onClick={()=>chatImageInput.current?.click()} aria-label="Send photo" title="Send photo"><ImageIcon/></button><input ref={chatImageInput} type="file" accept="image/*" hidden onChange={e=>{const f=e.target.files?.[0];if(f)sendChatPhoto(f);e.target.value="";}}/><input value={messageText} onChange={e=>setMessageText(e.target.value)} placeholder="Write a message…"/><button className="primary" disabled={!messageText.trim()}><Send size={17}/></button>{showMessageEmoji&&<div className="chat-emoji-panel"><div className="chat-emoji-heading">All emojis <span>{ALL_CHAT_EMOJIS.length.toLocaleString()} available</span></div><div className="chat-emoji-categories">{EMOJI_CATEGORIES.map(category=><section className="chat-emoji-category" key={category.name}><b>{category.name}</b><div className="chat-emoji-grid">{category.items.map((x,i)=><button type="button" key={`${category.name}-${x}-${i}`} title={x} onClick={()=>setMessageText(v=>v+x)}>{x}</button>)}</div></section>)}</div></div>}</form></>:<div className="empty-state"><MessageCircle/><h3>Select a conversation</h3><p>Find a person in Search to start chatting.</p></div>}</section></div></>}
       {page==="Groups"&&<><div className="page-heading"><h1>Groups</h1></div><form className="section-card create-group" onSubmit={createGroup}><h3>Create a group</h3><input value={groupName} onChange={e=>setGroupName(e.target.value)} placeholder="Group name" required/><textarea value={groupDescription} onChange={e=>setGroupDescription(e.target.value)} placeholder="Description"/><select value={groupPrivacy} onChange={e=>setGroupPrivacy(e.target.value)}><option value="public">Public</option><option value="private">Private</option></select><button className="primary">Create group</button></form><div className="section-card"><h3>Discover groups</h3>{groups.map(g=><div className="person-row" key={g.id}><div className="person-info"><b>{g.name}</b><small>{g.description} · {g.privacy}</small></div>{userMembership(g.id)?<span className="muted">Joined · {userMembership(g.id).role}</span>:<button className="primary" onClick={()=>joinGroup(g.id)}>Join group</button>}</div>)}</div></>}
-      {page==="Reels"&&<section className="reels-page">
-        <div className="page-heading reels-heading"><h1>Reels</h1><button className="primary" onClick={()=>user?reelInput.current?.click():openAuth("login")}><Plus/> Create reel</button><input ref={reelInput} hidden type="file" accept="video/mp4,video/webm" onChange={e=>addReel(e.target.files?.[0])}/></div>
-        {reels.length ? <div className="reels-scroll-feed" ref={reelsScrollRef}>
-          {reels.map(r=><article className="reel-feed-screen" key={r.id} data-reel-id={r.id}>
-            <div className="reel-screen-video"><ReelFeedVideo reel={r} onVisible={recordReelView}/>
-              <div className="reel-screen-caption">{r.caption||""}</div>
-              <div className="reel-screen-actions">
-                <button className={reelLikedIds.includes(r.id)?"liked":""} onClick={()=>toggleReelLike(r)}><Heart fill={reelLikedIds.includes(r.id)?"currentColor":"none"}/><span>Like</span></button>
-                <button onClick={()=>openReel(r)}><MessageCircle/><span>Comments</span></button>
-                <button onClick={()=>shareReel(r)}><Share2/><span>Share</span></button>
-              </div>
-            </div>
-          </article>)}
-        </div> : <div className="empty-state"><Play/><h3>No reels yet</h3><p>Create the first Reel to get started.</p></div>}
-        <div className="reels-key-hint">Scroll to watch next · Use ↑ / ↓ arrow keys on computer</div>
-      </section>}
+      {page==="Reels"&&<><div className="page-heading"><h1>Reels</h1><button className="primary" onClick={()=>user?reelInput.current?.click():openAuth("login")}><Plus/> Create reel</button></div><div className="reels-feed">{reels.map(r=><ReelScreen key={r.id} reel={r} userId={user?.id} onOpenProfile={openUserProfile} onError={setError} onDelete={deleteReel} onShare={openShare}/>)}{!reels.length&&<div className="empty-state">No reels yet. Create the first one.</div>}</div></>}
       {page==="Memories"&&<><div className="page-heading"><h1>Memories</h1></div><div className="empty-state"><Clock/><h3>On This Day</h3><p>Memories will appear here when older posts exist.</p></div></>}
-      {page==="Settings"&&<><div className="page-heading"><h1>Settings & Privacy</h1></div><div className="section-card"><h3>Account</h3><p>{user?.email}</p><button className="secondary" onClick={async()=>{const {error:e}=await supabase.auth.resetPasswordForEmail(user.email);if(e)setError(e.message);else alert("Password reset email sent.");}}>Send password reset email</button><label className="inline-check"><input type="checkbox" checked={privacy} onChange={async e=>{setPrivacy(e.target.checked);const {error:er}=await supabase.from("profiles").update({is_private:e.target.checked}).eq("id",user.id);if(er)setError(er.message);}}/> Private profile</label><button className="secondary" onClick={()=>setDark(v=>!v)}>{dark?<Sun/>:<Moon/>} Toggle dark mode</button></div><div className="section-card"><h3>Blocked accounts</h3><p className="muted">Block or unblock people from their search result cards.</p></div></>}
+      {page==="Dashboard"&&<><div className="page-heading"><h1>Your dashboard</h1></div><div className="section-card"><h3>Post performance</h3>{dashboard.map(p=><div className="dashboard-row" key={p.id}><span>{p.kind||"Post"}: {(p.content||"Media post").slice(0,90)}</span><b><BarChart3 size={16}/> {p.view_count||0} views</b></div>)}{!dashboard.length&&<p className="muted">No post insights yet.</p>}</div></>}
+      {page==="Settings"&&<><div className="page-heading"><h1>Settings & Privacy</h1></div><div className="section-card"><h3>Account</h3><p>{user?.email}</p><button className="secondary" onClick={async()=>{const {error:e}=await supabase.auth.resetPasswordForEmail(user.email);if(e)setError(e.message);else alert("Password reset email sent.");}}>Send password reset email</button><label className="inline-check"><input type="checkbox" checked={privacy} onChange={async e=>{setPrivacy(e.target.checked);const {error:er}=await supabase.from("profiles").update({is_private:e.target.checked}).eq("id",user.id);if(er)setError(er.message);}}/> Private profile</label><button className="secondary" onClick={()=>setDark(v=>!v)}>{dark?<Sun/>:<Moon/>} Toggle dark mode</button><label className="setting-row"><Languages/> Language <select value={language} onChange={async e=>{setLanguage(e.target.value);const {error:er}=await supabase.from("profiles").update({language:e.target.value}).eq("id",user.id);if(er)setError(er.message);}}><option value="en">English</option><option value="bn">বাংলা</option></select></label><button className="secondary" onClick={installApp}><Download/> Install SynMeet</button><button className="secondary" onClick={loadDashboard}><BarChart3/> Your dashboard</button></div><div className="section-card synmeet-plus"><h2><Crown/> SynMeet+</h2><p>Want more ways to connect? Explore premium features.</p><div className="plus-features"><span><BadgeCheck/> Verification eligibility</span><span><Smile/> Emoji picker</span><span><Sparkles/> Liquid glass themes</span><span><Download/> App icon options</span><span><Users/> More connection tools</span></div><button className="primary earn-button" onClick={()=>setShowEarn(true)}>Earn</button></div><div className="section-card"><h3>Blocked accounts</h3>{blockedUsers.map(b=><div className="blocked-row" key={b.blocked_id}><span>{b.blocked_id}</span><button className="secondary" onClick={()=>unblock(b.blocked_id)}>Unblock</button></div>)}{!blockedUsers.length&&<p className="muted">No blocked accounts.</p>}</div></>}
     </main></div>
-    <input ref={storyInput} hidden type="file" accept="image/*,video/mp4,video/webm,video/quicktime" onChange={e=>setStoryDraftFile(e.target.files?.[0]||null)}/>
-    {storyEditorOpen&&<div className="overlay" onMouseDown={e=>e.target===e.currentTarget&&!storySaving&&setStoryEditorOpen(false)}>
-      <section className="story-editor-modal">
-        <header><h2>Create story</h2><button className="icon-btn" onClick={()=>setStoryEditorOpen(false)} disabled={storySaving}><X/></button></header>
-        <div className="story-editor-preview" style={{background:storyBackground}}>
-          {storyDraftFile&&storyDraftFile.type.startsWith("video/")?<video src={storyPreviewUrl} controls playsInline style={{filter:storyFilter}}/>:
-            storyDraftFile?<img src={storyPreviewUrl} alt="Story preview" style={{filter:storyFilter}}/>:null}
-          {storyDraftText&&<div className={`story-editor-text story-font-${storyFont}`}>{storyDraftText}</div>}
-          {!storyDraftFile&&!storyDraftText&&<span>Write something or add a photo / video</span>}
-        </div>
-        <textarea value={storyDraftText} onChange={e=>setStoryDraftText(e.target.value)} placeholder="Add text to your story…" maxLength={500}/>
-        <div className="creator-tools story-tools">
-          <label>Background<select value={storyBackground} onChange={e=>setStoryBackground(e.target.value)}>
-            <option value="linear-gradient(135deg,#1877f2,#8b5cf6)">Blue / Purple</option><option value="linear-gradient(135deg,#ff416c,#ff4b2b)">Pink / Red</option><option value="linear-gradient(135deg,#11998e,#38ef7d)">Green</option><option value="linear-gradient(135deg,#232526,#414345)">Dark</option><option value="linear-gradient(135deg,#f7971e,#ffd200)">Orange / Yellow</option><option value="linear-gradient(135deg,#ee0979,#ff6a00)">Sunset</option>
-          </select></label>
-          <label>Font<select value={storyFont} onChange={e=>setStoryFont(e.target.value)}><option value="clean">Clean</option><option value="serif">Serif</option><option value="bold">Bold</option><option value="rounded">Rounded</option></select></label>
-          <label>Filter<select value={storyFilter} onChange={e=>setStoryFilter(e.target.value)}><option value="none">Original</option><option value="grayscale(1)">B&W</option><option value="sepia(.65)">Vintage</option><option value="saturate(1.6)">Vivid</option><option value="contrast(1.2) brightness(1.05)">Bright</option></select></label>
-        </div>
-        <div className="story-editor-actions">
-          <button className="secondary" onClick={()=>storyInput.current?.click()}>Choose photo / video</button>
-          <button className="primary" onClick={addStory} disabled={storySaving||(!storyDraftFile&&!storyDraftText.trim())}>{storySaving?"Publishing…":"Share to story"}</button>
-        </div>
-      </section>
+    {storyComposerOpen&&<div className="post-editor-overlay" role="dialog" aria-modal="true" onMouseDown={e=>{if(e.target===e.currentTarget)setStoryComposerOpen(false);}}><section className="story-composer-modal"><header className="post-editor-head"><h2>Create story</h2><button type="button" className="modal-x" onClick={()=>setStoryComposerOpen(false)}><X/></button></header><div className={`story-compose-preview bg-${storyBackground}`}>{storyFile?storyFile.type.startsWith("video/")?<video src={URL.createObjectURL(storyFile)} controls playsInline/>:<img src={URL.createObjectURL(storyFile)} alt="Story preview"/>:<p>{storyText||"Share a moment with your friends"}</p>}</div><textarea value={storyText} onChange={e=>setStoryText(e.target.value)} maxLength={500} placeholder="Write text for your story…"/><div className="story-compose-tools"><label className="upload-label"><ImageIcon size={18}/> Photo<input hidden type="file" accept="image/*" onChange={e=>setStoryFile(e.target.files?.[0]||null)}/></label><label className="upload-label"><Video size={18}/> Video<input hidden type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e=>setStoryFile(e.target.files?.[0]||null)}/></label><select value={storyBackground} onChange={e=>setStoryBackground(e.target.value)}><option value="blue">Blue</option><option value="sunset">Sunset</option><option value="mint">Mint</option><option value="lavender">Lavender</option><option value="dark">Dark</option></select></div>{storyFile&&<button type="button" className="secondary" onClick={()=>setStoryFile(null)}>Remove media</button>}<button className="primary wide" disabled={storyPosting||(!storyText.trim()&&!storyFile)} onClick={()=>addStory(storyFile)}>{storyPosting?"Sharing…":"Share to story"}</button></section></div>}
+    {composerOpen&&<div className="post-editor-overlay" role="dialog" aria-modal="true" onMouseDown={e=>{if(e.target===e.currentTarget)setComposerOpen(false);}}>
+      <form className="post-editor-modal" onSubmit={publish}>
+        <header className="post-editor-head"><h2>Create post</h2><button type="button" className="modal-x" onClick={()=>setComposerOpen(false)} aria-label="Close"><X/></button></header>
+        <div className="post-editor-user"><Avatar src={profile?.avatar_url} name={displayName} verified={profile?.is_verified}/><div><strong>{displayName}</strong><select value={audience} onChange={e=>setAudience(e.target.value)}><option value="public">🌐 Public</option><option value="friends">👥 Friends</option><option value="private">🔒 Only me</option></select></div></div>
+        <div className={`text-post-preview bg-${textBackground} font-${textFont}`}><textarea className="post-editor-text" value={postText} onChange={e=>setPostText(e.target.value)} placeholder="What's on your mind?" autoFocus/></div>
+        {postFiles.length>0&&<div className="editor-preview-grid">{postFiles.map((file,i)=>file.type.startsWith("image/")?<div className="editor-preview" key={i}><img src={previewUrls[i]||""} alt="Selected upload" style={{filter:filterCss[postFilter]}}/><button type="button" onClick={()=>setPostFiles(files=>files.filter((_,n)=>n!==i))}><X size={15}/></button></div>:<div className="editor-video-preview" key={i}><Video size={20}/>{file.name}</div>)}</div>}
+        <div className="text-style-panel"><label>Text background <select value={textBackground} onChange={e=>setTextBackground(e.target.value)}><option value="plain">Plain</option><option value="blue">Blue</option><option value="sunset">Sunset</option><option value="mint">Mint</option><option value="lavender">Lavender</option><option value="dark">Dark</option></select></label><label>Font <select value={textFont} onChange={e=>setTextFont(e.target.value)}><option value="default">Default</option><option value="serif">Serif</option><option value="rounded">Rounded</option><option value="mono">Mono</option></select></label></div>
+        <div className="filter-panel"><strong>Photo filters</strong><div className="filter-options">{Object.entries(filterOptions).map(([key,label])=><button type="button" key={key} className={postFilter===key?"selected":""} onClick={()=>setPostFilter(key)}><span className={`filter-swatch filter-${key}`}>Aa</span>{label}</button>)}</div></div>
+        <div className="post-editor-tools"><label className="upload-label"><ImageIcon size={19}/> Add photos/videos<input ref={postInput} hidden type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple onChange={e=>setPostFiles(Array.from(e.target.files||[]).slice(0,10))}/></label><input className="feeling-input" value={feeling} onChange={e=>setFeeling(e.target.value)} placeholder="Feeling / activity"/></div>
+        <button className="primary post-editor-publish" disabled={posting||(!postText.trim()&&!postFiles.length)}>{posting?"Publishing…":"Publish"}</button>
+      </form>
     </div>}
+    <nav className="mobile-bottom-nav"><button className={page==="Home"?"active":""} onClick={()=>go("Home")}><Home/><span>{t("Home","হোম")}</span></button><button className={page==="Reels"?"active":""} onClick={()=>go("Reels")}><Play/><span>{t("Reels","রিলস")}</span></button><button className="mobile-add" onClick={()=>setAddMenuOpen(v=>!v)}><Plus/><span>{t("Add","যোগ")}</span></button><button className={page==="Messages"?"active":""} onClick={()=>go("Messages")}><MessageCircle/><span>{t("Chat","চ্যাট")}</span></button><button className={page==="Profile"?"active":""} onClick={()=>user?go("Profile"):openAuth("login")}><UserRound/><span>{t("Profile","প্রোফাইল")}</span></button></nav>
+    <input ref={storyInput} hidden type="file" accept="image/*,video/mp4" onChange={e=>addStory(e.target.files?.[0])}/>
+    <input ref={videoInput} hidden type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e=>{const f=e.target.files?.[0];if(f){setPostFiles([f]);setPostText("");go("Home");setComposerOpen(true);}}}/>
+    <input ref={reelInput} hidden type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e=>addReel(e.target.files?.[0])}/>
+    {highlightPicker&&<div className="overlay" onMouseDown={e=>e.target===e.currentTarget&&setHighlightPicker(false)}><section className="policy-card"><button className="modal-x" onClick={()=>setHighlightPicker(false)}><X/></button><h2>Select a story for highlights</h2>{stories.filter(st=>st.user_id===user?.id).map(st=><button className="highlight-choice" key={st.id} onClick={()=>addHighlight(st)}><img src={st.media_url} alt=""/><span>{fmt(st.created_at)}</span><Plus/></button>)}{!stories.some(st=>st.user_id===user?.id)&&<p className="muted">You have no active stories to highlight.</p>}</section></div>}
     {activeStoryIndex!==null&&stories[activeStoryIndex]&&<div className="story-viewer" role="dialog" aria-modal="true" onClick={()=>setActiveStoryIndex(null)}>
       <div className="story-viewer-card" onClick={e=>e.stopPropagation()}>
         <div className="story-progress-track"><span key={stories[activeStoryIndex].id} className="story-progress-fill"/></div>
-        <div className="story-viewer-head"><span className="story-viewer-author"><Avatar size={36} src={storyProfiles[stories[activeStoryIndex].user_id]?.avatar_url} name={storyProfiles[stories[activeStoryIndex].user_id]?.full_name||"SynMeet member"}/><strong>{stories[activeStoryIndex].user_id===user?.id?"Your story":(storyProfiles[stories[activeStoryIndex].user_id]?.full_name||"SynMeet story")}</strong></span><button onClick={()=>setActiveStoryIndex(null)} aria-label="Close story"><X/></button></div>
+        <div className="story-viewer-head"><strong>{stories[activeStoryIndex].user_id===user?.id?"Your story":"SynMeet story"}</strong><div className="story-head-actions">{stories[activeStoryIndex].user_id===user?.id&&<button onClick={()=>deleteStory(stories[activeStoryIndex])} aria-label="Delete story" title="Delete story"><Trash2/></button>}<button onClick={()=>setActiveStoryIndex(null)} aria-label="Close story"><X/></button></div></div>
         <div className="story-viewer-media">
-          {stories[activeStoryIndex].media_url?(stories[activeStoryIndex].media_type==="video"?<video src={stories[activeStoryIndex].media_url} autoPlay playsInline controls style={{filter:stories[activeStoryIndex].filter_style||"none"}} onError={e=>{e.currentTarget.style.display="none";}}/>:<img src={stories[activeStoryIndex].media_url} alt="Story" style={{filter:stories[activeStoryIndex].filter_style||"none"}} onError={e=>retryStoryImage(stories[activeStoryIndex],e)}/>):null}
-          {!stories[activeStoryIndex].media_url&&<div className="story-text-only" style={{background:stories[activeStoryIndex].background||"linear-gradient(135deg,#1877f2,#8b5cf6)"}}>{stories[activeStoryIndex].caption}</div>}
-          {stories[activeStoryIndex].media_url&&stories[activeStoryIndex].caption&&<div className={`story-caption-overlay story-font-${stories[activeStoryIndex].font_style||"clean"}`}>{stories[activeStoryIndex].caption}</div>}
+          {stories[activeStoryIndex].media_type==="text"?<div className={`story-text-card bg-${stories[activeStoryIndex].text_background||"plain"}`}>{stories[activeStoryIndex].text_content}</div>:stories[activeStoryIndex].media_type==="video"?<video src={stories[activeStoryIndex].media_url} autoPlay playsInline controls onError={e=>{e.currentTarget.style.display="none";}}/>:<img src={stories[activeStoryIndex].media_url} alt="Story" onError={e=>retryStoryImage(stories[activeStoryIndex],e)}/>}
           <button className="story-hit story-hit-left" aria-label="Previous story" onClick={()=>moveStory(-1)}/><button className="story-hit story-hit-right" aria-label="Next story" onClick={()=>moveStory(1)}/>
           <div className="story-reactions">{["❤️","😂","😮","😢","👍"].map(emoji=><button key={emoji} className={storyReaction===emoji?"chosen":""} onClick={()=>reactToStory(stories[activeStoryIndex],emoji)}>{emoji}</button>)}</div>
           {storyReaction&&<span className="story-reaction-feedback">{storyReaction} Reaction selected</span>}
         </div>
-        <div className="story-viewer-foot"><span>{activeStoryIndex+1} / {stories.length}</span><span>Tap right side for next story</span></div>
+        <div className="story-viewer-foot"><span>{activeStoryIndex+1} / {stories.length}</span>{stories[activeStoryIndex].user_id===user?.id?<span className="story-views-count"><Eye size={15}/> {storyViewCounts[stories[activeStoryIndex].id]||0} views</span>:<span>Tap right side for next story</span>}</div>
       </div>
     </div>}
+    {updateReady&&<div className="overlay update-overlay"><section className="update-card"><div className={`rocket-wrap ${updating?"launching":""}`}><Rocket/></div><h2>{updating?"Updating SynMeet…":"Update available"}</h2><p>{updating?"Installing the latest improvements.":"A new SynMeet update is ready."}</p>{updating?<><div className="update-progress"><span/></div>{updateDone&&<strong>Congratulations, SynMeet updated!</strong>}</>:<button className="primary wide" onClick={applyUpdate}>Update now</button>}</section></div>}
+    {shareTarget&&<div className="overlay share-overlay" role="dialog" aria-modal="true" onMouseDown={e=>{if(e.target===e.currentTarget&&!shareSending)setShareTarget(null);}}><section className="share-modal"><header><h2>Share {shareTarget.kind}</h2><button className="modal-x" onClick={()=>setShareTarget(null)} disabled={shareSending}><X/></button></header><p className="muted">Choose friends to send this {shareTarget.kind} to.</p><div className="share-friend-list">{myFriends.map(f=>{const fid=f.sender_id===user?.id?f.receiver_id:f.sender_id;const fp=friendProfiles[fid]||{};const checked=shareRecipients.includes(fid);return <button type="button" className={`share-friend-row ${checked?"selected":""}`} key={fid} onClick={()=>toggleShareRecipient(fid)}><Avatar size={38} src={fp.avatar_url} name={fp.full_name}/><span><b>{fp.full_name||"SynMeet member"}</b><small>@{fp.username||"member"}</small></span><i className="share-check">{checked?"✓":""}</i></button>;})}{!myFriends.length&&<p className="muted">You have no friends to share with yet.</p>}</div><div className="share-link-row"><input readOnly value={shareTarget.url}/><button type="button" className="secondary" onClick={async()=>{try{await navigator.clipboard.writeText(shareTarget.url);setPublishToast("Link copied!");window.setTimeout(()=>setPublishToast(""),2500);}catch{setError("Could not copy link. Please copy it manually.");}}}>Copy</button></div><button type="button" className={`share-send-button ${shareRecipients.length?"ready":""}`} disabled={!shareRecipients.length||shareSending} onClick={sendSharedContent}>{shareSending?"Sending…":`Send${shareRecipients.length?` (${shareRecipients.length})`:""}`}</button></section></div>}
+    {policyOpen&&user&&<div className="overlay policy-overlay"><section className="policy-card"><div className="policy-icon"><ShieldCheck/></div><h2>SynMeet Safety & Community Policy</h2><p>Before using SynMeet, please agree to use the platform respectfully and lawfully.</p><ul><li>Do not post illegal, abusive, hateful, threatening or harmful content.</li><li>Respect other people's privacy and intellectual property.</li><li>Do not harass, impersonate, spam or share another person's private information.</li><li>Report content that breaks these rules.</li></ul><p className="muted">You must accept this policy before posting, creating stories/reels or sending messages.</p><button className="primary wide" disabled={policyBusy} onClick={acceptPolicy}>{policyBusy?"Saving…":"I agree and continue"}</button></section></div>}
+    {showEarn&&<div className="overlay" onMouseDown={e=>e.target===e.currentTarget&&setShowEarn(false)}><section className="policy-card earn-card"><button className="modal-x" onClick={()=>setShowEarn(false)}><X/></button><Crown size={36}/><h2>SynMeet+ monthly</h2><strong className="earn-price">$1 <small>/ month</small></strong><p>Premium experience, additional themes and connection features.</p><p>For more details, inbox:</p><a href="mailto:shoebrahmanmahid@gmail.com">shoebrahmanmahid@gmail.com</a><small className="muted">This is an information screen. No payment is collected in this version.</small></section></div>}
     {authOpen&&<AuthModal mode={authMode} setMode={setAuthMode} onClose={()=>setAuthOpen(false)} onSubmit={authSubmit} busy={authBusy} error={authError} message={authMessage} name={authName} setName={setAuthName} email={email} setEmail={setEmail} password={password} setPassword={setPassword}/>}
   </div>;
 }

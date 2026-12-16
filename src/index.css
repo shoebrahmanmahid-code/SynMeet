@@ -411,3 +411,52 @@ body{overscroll-behavior-y:contain}
 .offline-card h3{font-size:14px;text-align:left;margin:22px 0 8px}
 .offline-card ul{text-align:left;padding-left:22px;margin:0 0 22px}
 .offline-card .primary{min-height:44px}
+
+/* Friends manager, notification controls and first-login welcome guide */
+.profile-stats{justify-content:flex-start;min-height:54px}
+.profile-friends-count{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:0;border-radius:9px;background:var(--soft);color:var(--text);font-size:13px;cursor:pointer}
+.profile-friends-count b{font-size:17px;color:var(--text)}
+.profile-friends-count:hover{background:color-mix(in srgb,#1877f2 12%,var(--soft))}
+.notification-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.notification-delete-toggle{border:0;border-radius:8px;padding:8px 12px;background:#fff0f0;color:#c62828;font-weight:700;font-size:12px;cursor:pointer}
+.notification-delete-toggle:disabled{opacity:.45;cursor:not-allowed}
+.notification-item{display:flex;align-items:center;gap:10px;padding:8px 12px}
+.notification-open{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:5px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.notification-open>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.notification-open strong{font-size:12px}
+.notification-open small{font-size:10px;color:var(--muted)}
+.notification-open i{font-size:10px;color:#1877f2;font-style:normal}
+.notification-select{width:18px;height:18px;accent-color:#1877f2;flex:none;cursor:pointer}
+.notification-target-highlight{outline:3px solid #1877f2!important;outline-offset:3px;transition:outline .2s ease}
+.friends-modal-overlay,.welcome-overlay{z-index:10050}
+.friends-modal{width:min(650px,94vw);max-height:min(82dvh,760px);display:flex;flex-direction:column;gap:14px;padding:20px;border-radius:18px;background:var(--surface);color:var(--text);box-shadow:0 20px 70px #0004}
+.friends-modal>header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.friends-modal>header h2{margin:0;font-size:20px}
+.friends-modal>header p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.friends-search{display:flex;align-items:center;gap:9px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.friends-search svg{color:var(--muted);flex:none}
+.friends-search input{width:100%;border:0;outline:0;background:transparent;color:var(--text);font-size:13px}
+.friends-modal-list{overflow:auto;min-height:80px;padding-right:3px}
+.friend-manage-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line)}
+.friend-manage-info{display:flex;flex:1;min-width:100px;flex-direction:column;gap:3px;overflow:hidden}
+.friend-manage-info b{font-size:13px}
+.friend-manage-info small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.friend-id-text{font-size:9px!important;opacity:.8}
+.danger-button{border:0;border-radius:8px;padding:9px 11px;background:#fff0f0;color:#c62828;font-size:12px;font-weight:700;cursor:pointer}
+.welcome-card{width:min(490px,94vw);padding:26px 25px 22px;border-radius:22px;background:var(--surface);color:var(--text);text-align:center;box-shadow:0 22px 80px #0005}
+.welcome-brand{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;font-size:18px}
+.welcome-brand img{width:43px;height:43px;object-fit:contain}
+.welcome-pages{display:flex;justify-content:center;gap:7px;margin:22px 0 18px}
+.welcome-pages span{width:8px;height:8px;border-radius:20px;background:var(--line);transition:all .2s}
+.welcome-pages span.active{width:25px;background:#1877f2}
+.welcome-feature-icon{width:76px;height:76px;display:grid;place-items:center;margin:0 auto 16px;border-radius:23px;background:#e8f2ff;color:#1877f2}
+.dark .welcome-feature-icon{background:#263d5d;color:#8dbaff}
+.welcome-card h2{margin:0 0 9px;font-size:23px}
+.welcome-card>p{max-width:370px;margin:0 auto 17px;color:var(--muted);font-size:13px;line-height:1.65}
+.welcome-feature-list{display:grid;gap:10px;margin:18px 0 22px;text-align:left}
+.welcome-feature-list span{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:12px}
+.welcome-feature-list svg{width:18px;height:18px;color:#1877f2;flex:none}
+.welcome-actions{display:flex;flex-direction:column;gap:8px}
+.welcome-actions .primary{width:100%;min-height:44px}
+.welcome-skip{padding:9px;border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer}
+@media(max-width:600px){.friends-modal{padding:15px}.friend-manage-row{gap:7px;flex-wrap:wrap}.friend-manage-info{min-width:calc(100% - 60px)}.friend-manage-row .secondary,.friend-manage-row .danger-button{flex:1}.welcome-card{padding:22px 18px}.notification-tools{gap:5px}.notification-tools button{font-size:10px;padding:7px 8px}}

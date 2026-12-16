@@ -460,3 +460,8 @@ body{overscroll-behavior-y:contain}
 .welcome-actions .primary{width:100%;min-height:44px}
 .welcome-skip{padding:9px;border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer}
 @media(max-width:600px){.friends-modal{padding:15px}.friend-manage-row{gap:7px;flex-wrap:wrap}.friend-manage-info{min-width:calc(100% - 60px)}.friend-manage-row .secondary,.friend-manage-row .danger-button{flex:1}.welcome-card{padding:22px 18px}.notification-tools{gap:5px}.notification-tools button{font-size:10px;padding:7px 8px}}
+
+/* Friends list: open a friend profile by selecting their identity */
+.friend-profile-link{appearance:none;border:0;background:transparent;color:inherit;text-align:left;padding:0;cursor:pointer;font:inherit}
+.friend-profile-link:hover b{text-decoration:underline;color:var(--primary)}
+.friend-profile-link:focus-visible{outline:2px solid var(--primary);outline-offset:3px;border-radius:6px}

@@ -474,3 +474,9 @@ body{overscroll-behavior-y:contain}
 .dark .chat-unread-label{background:#203d64;color:#9bc4ff}
 .mobile-nav-icon-wrap{position:relative;display:inline-flex}
 .mobile-nav-badge{position:absolute;top:-7px;right:-11px;min-width:16px;height:16px;padding:0 4px;display:grid;place-items:center;border-radius:10px;background:#e53950;color:#fff;font-size:9px;font-style:normal;font-weight:800}
+
+/* Friend request count badges and request deletion action */
+.top-tabs button{position:relative}
+.top-tab-badge{position:absolute;top:7px;right:18px;min-width:17px;height:17px;padding:0 5px;border-radius:12px;background:#e53950;color:#fff;font-size:10px;font-style:normal;font-weight:800;line-height:17px;text-align:center}
+.friend-request-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:12px;background:#e53950;color:#fff;font-size:11px;vertical-align:middle}
+.friend-request-delete{display:inline-flex;align-items:center;gap:6px}

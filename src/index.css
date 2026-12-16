@@ -174,3 +174,678 @@
     flex-basis: 32px !important;
   }
 }
+/* SynMeet Story + Composer layout repair */
+
+.stories-strip {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 9px !important;
+  width: 100% !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  align-items: stretch !important;
+}
+
+.story-create,
+.story-chip {
+  flex: 0 0 104px !important;
+  width: 104px !important;
+  height: 142px !important;
+  min-width: 104px !important;
+  max-width: 104px !important;
+  min-height: 142px !important;
+  max-height: 142px !important;
+  position: relative !important;
+  overflow: hidden !important;
+  border-radius: 12px !important;
+}
+
+.story-chip img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.composer {
+  width: 100% !important;
+  padding: 12px 14px !important;
+  margin-bottom: 12px !important;
+}
+
+.composer-row {
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+  gap: 10px !important;
+}
+
+.composer-row textarea {
+  flex: 1 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 44px !important;
+  height: 44px !important;
+  resize: none !important;
+  border-radius: 24px !important;
+  padding: 12px 16px !important;
+}
+
+.composer-bottom {
+  display: flex !important;
+  width: 100% !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+}
+
+@media (max-width: 650px) {
+  .story-create,
+  .story-chip {
+    flex-basis: 88px !important;
+    width: 88px !important;
+    min-width: 88px !important;
+    max-width: 88px !important;
+    height: 124px !important;
+    min-height: 124px !important;
+    max-height: 124px !important;
+  }
+
+  .composer {
+    padding: 13px !important;
+  }
+
+  .composer-row textarea {
+    min-height: 42px !important;
+    height: 42px !important;
+  }
+}
+
+/* =========================================
+   SYNMEET STORY + COMPOSER FINAL FIX
+========================================= */
+
+.stories-strip {
+  display: flex !important;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 8px 2px 14px;
+  scrollbar-width: none;
+}
+
+.stories-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.story-create,
+.story-chip {
+  position: relative;
+  flex: 0 0 104px;
+  width: 104px;
+  height: 142px;
+  min-width: 104px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 13px;
+  cursor: pointer;
+}
+
+.story-create {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 9px;
+  padding-bottom: 12px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #ddd);
+  color: var(--text, #1c1e21);
+}
+
+.story-create-plus {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 68%;
+  display: grid;
+  place-items: center;
+  background: #e7f3ff;
+  color: #1877f2;
+}
+
+.story-create-plus svg {
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border-radius: 50%;
+  background: #1877f2;
+  color: white;
+}
+
+.story-create b {
+  font-size: 12px;
+  position: relative;
+  z-index: 2;
+}
+
+.story-chip {
+  border: 3px solid #1877f2;
+  background: #ddd;
+  color: white;
+  text-align: left;
+}
+
+.story-chip .story-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.story-chip::after {
+  content: "";
+  position: absolute;
+  inset: 35% 0 0;
+  background: linear-gradient(transparent, #000b);
+  pointer-events: none;
+}
+
+.story-owner-avatar {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  z-index: 3;
+  width: 38px;
+  height: 38px;
+  border: 3px solid #1877f2;
+  border-radius: 50%;
+  overflow: visible;
+}
+
+.story-owner-name {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 9px;
+  z-index: 4;
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  text-shadow: 0 1px 4px #000;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.story-chip .story-text-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-size: 16px;
+}
+
+.composer.composer-collapsed {
+  width: 100%;
+  padding: 14px;
+  margin: 4px 0 16px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #ddd);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px #0000000d;
+}
+
+.composer-collapsed-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.composer-open-trigger {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--border, #ddd);
+  border-radius: 25px;
+  background: var(--background, #f0f2f5);
+  color: var(--muted, #65676b);
+  text-align: left;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.composer-divider-line {
+  height: 1px;
+  background: var(--border, #ddd);
+  margin: 13px 0 9px;
+}
+
+.composer-quick-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.composer-quick-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 5px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted, #65676b);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.composer-quick-actions button:first-child svg {
+  color: #45bd62;
+}
+
+.composer-quick-actions button:last-child svg {
+  color: #f7b928;
+}
+
+.composer-quick-actions button:hover {
+  background: var(--background, #f0f2f5);
+}
+
+@media (max-width: 600px) {
+  .stories-strip {
+    gap: 9px;
+    padding: 6px 0 12px;
+  }
+
+  .story-create,
+  .story-chip {
+    flex-basis: 88px;
+    width: 88px;
+    min-width: 88px;
+    height: 124px;
+  }
+
+  .story-owner-name {
+    font-size: 10px;
+  }
+
+  .composer.composer-collapsed {
+    padding: 11px;
+  }
+
+  .composer-open-trigger {
+    font-size: 12px;
+    padding: 11px 13px;
+  }
+
+  .composer-quick-actions button {
+    font-size: 11px;
+    gap: 5px;
+  }
+}
+
+/* ==================================
+   SYNMEET — STORY + COMPOSER FIX
+   Add at the VERY END of index.css
+================================== */
+
+/* ---------- POST COMPOSER ---------- */
+
+.composer-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 99999 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+  background: rgba(0, 0, 0, 0.62) !important;
+  overflow-y: auto !important;
+}
+
+.post-editor-modal {
+  position: relative !important;
+  display: block !important;
+  width: min(600px, 100%) !important;
+  max-width: 600px !important;
+  max-height: 90vh !important;
+  max-height: 90dvh !important;
+  margin: auto !important;
+  padding: 20px !important;
+  overflow-y: auto !important;
+  background: var(--surface, #ffffff) !important;
+  color: var(--text, #1c1e21) !important;
+  border: 1px solid var(--line, #ddd) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 15px 60px rgba(0, 0, 0, 0.28) !important;
+  box-sizing: border-box !important;
+}
+
+.post-editor-modal *,
+.post-editor-modal *::before,
+.post-editor-modal *::after {
+  box-sizing: border-box !important;
+}
+
+.post-editor-modal > header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding-bottom: 16px !important;
+  margin-bottom: 16px !important;
+  border-bottom: 1px solid var(--line, #ddd) !important;
+}
+
+.post-editor-modal > header h2 {
+  display: block !important;
+  margin: 0 !important;
+  font-size: 20px !important;
+  font-weight: 700 !important;
+}
+
+.post-editor-author {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  margin-bottom: 14px !important;
+}
+
+.post-editor-modal form {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  width: 100% !important;
+}
+
+.post-editor-textarea {
+  display: block !important;
+  width: 100% !important;
+  min-height: 170px !important;
+  padding: 14px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  outline: none !important;
+  resize: vertical !important;
+  background: transparent !important;
+  color: inherit !important;
+  font-size: 19px !important;
+  line-height: 1.5 !important;
+  box-shadow: none !important;
+}
+
+.post-editor-count {
+  display: block !important;
+  text-align: right !important;
+  font-size: 12px !important;
+  color: var(--muted, #65676b) !important;
+}
+
+.post-editor-options {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  padding: 12px !important;
+  border: 1px solid var(--line, #ddd) !important;
+  border-radius: 10px !important;
+}
+
+.post-editor-options label {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: auto !important;
+  margin: 0 !important;
+  padding: 7px 9px !important;
+  font-size: 13px !important;
+  cursor: pointer !important;
+}
+
+.post-editor-options select {
+  max-width: 130px !important;
+  padding: 7px !important;
+  border: 1px solid var(--line, #ddd) !important;
+  border-radius: 7px !important;
+  background: var(--surface, #fff) !important;
+  color: inherit !important;
+}
+
+.post-editor-publish {
+  display: block !important;
+  width: 100% !important;
+  min-height: 42px !important;
+  margin-top: 4px !important;
+  border: 0 !important;
+  border-radius: 9px !important;
+  background: #1877f2 !important;
+  color: #fff !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+}
+
+/* ---------- STORY VIEWER ---------- */
+
+.story-viewer {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 100000 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 16px !important;
+  background: rgba(0, 0, 0, 0.94) !important;
+  overflow: hidden !important;
+}
+
+.story-viewer-card {
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  width: min(430px, 100%) !important;
+  height: min(780px, 92vh) !important;
+  height: min(780px, 92dvh) !important;
+  min-height: 400px !important;
+  overflow: hidden !important;
+  border-radius: 14px !important;
+  background: #171717 !important;
+  color: #fff !important;
+  box-shadow: 0 15px 60px rgba(0, 0, 0, 0.5) !important;
+}
+
+.story-progress-track {
+  position: absolute !important;
+  top: 10px !important;
+  left: 12px !important;
+  right: 12px !important;
+  z-index: 10 !important;
+  height: 3px !important;
+  overflow: hidden !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, 0.35) !important;
+}
+
+.story-progress-fill {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  transform-origin: left !important;
+  background: #fff !important;
+  animation: synmeet-story-progress 6s linear forwards !important;
+}
+
+@keyframes synmeet-story-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.story-viewer-head {
+  position: relative !important;
+  z-index: 8 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  flex-shrink: 0 !important;
+  min-height: 65px !important;
+  padding: 20px 14px 8px !important;
+  color: #fff !important;
+}
+
+.story-viewer-media {
+  position: relative !important;
+  flex: 1 !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  overflow: hidden !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #111 !important;
+}
+
+.story-viewer-media > img,
+.story-viewer-media > video {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+}
+
+.story-hit {
+  position: absolute !important;
+  top: 0 !important;
+  bottom: 65px !important;
+  z-index: 4 !important;
+  width: 50% !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  cursor: pointer !important;
+}
+
+.story-hit-left {
+  left: 0 !important;
+}
+
+.story-hit-right {
+  right: 0 !important;
+}
+
+.story-reactions {
+  position: absolute !important;
+  z-index: 7 !important;
+  right: 10px !important;
+  bottom: 10px !important;
+  left: 10px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  pointer-events: auto !important;
+}
+
+.story-reactions button {
+  position: relative !important;
+  z-index: 8 !important;
+  font-size: 25px !important;
+  border: 0 !important;
+  background: transparent !important;
+  cursor: pointer !important;
+}
+
+.story-viewer-foot {
+  flex-shrink: 0 !important;
+  padding: 10px !important;
+  text-align: center !important;
+  color: #ddd !important;
+  font-size: 12px !important;
+}
+
+/* ---------- STORY THUMBNAILS ---------- */
+
+.stories-strip {
+  display: flex !important;
+  align-items: stretch !important;
+  gap: 10px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  padding: 4px 2px 12px !important;
+}
+
+.story-chip {
+  position: relative !important;
+  flex: 0 0 115px !important;
+  width: 115px !important;
+  height: 190px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: #333 !important;
+  cursor: pointer !important;
+}
+
+.story-chip > .story-cover {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.story-owner-avatar {
+  position: absolute !important;
+  top: 9px !important;
+  left: 9px !important;
+  z-index: 2 !important;
+}
+
+.story-owner-name {
+  position: absolute !important;
+  right: 7px !important;
+  bottom: 9px !important;
+  left: 7px !important;
+  z-index: 2 !important;
+  color: #fff !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  text-align: left !important;
+  text-shadow: 0 1px 4px #000 !important;
+}
+
+@media (max-width: 600px) {
+  .composer-overlay {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+
+  .post-editor-modal {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 94vh !important;
+    max-height: 94dvh !important;
+    border-radius: 16px 16px 0 0 !important;
+  }
+
+  .story-viewer {
+    padding: 0 !important;
+  }
+
+  .story-viewer-card {
+    width: 100% !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    border-radius: 0 !important;
+  }
+}

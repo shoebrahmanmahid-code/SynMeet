@@ -372,3 +372,18 @@ body{overscroll-behavior-y:contain}
   .topbar .brand .brand-logo{width:48px!important;height:48px!important;min-width:48px!important;max-width:48px!important;flex-basis:48px!important}
   .synmeet-splash .splash-brand img{width:100px!important;height:100px!important;max-width:100px!important;max-height:100px!important}
 }
+
+/* Notification bulk action and clearer settings spacing */
+.notification-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.read-all-button{border:1px solid var(--line);background:var(--soft);color:#1877f2;border-radius:8px;padding:6px 11px;font-size:12px;font-weight:750;cursor:pointer}
+.read-all-button:hover{background:color-mix(in srgb,#1877f2 10%,var(--soft))}
+.section-card .secondary,.section-card .primary{margin-top:12px}
+.section-card .inline-check,.section-card .setting-row{margin-top:14px}
+.settings-account-switch{display:flex;flex-direction:column;gap:10px;margin:20px 0 8px;padding:15px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.settings-account-switch h3{margin:0 0 2px}
+.saved-account-option{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--text);text-align:left;cursor:pointer}
+.saved-account-option>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.saved-account-option b{font-size:13px}.saved-account-option small{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.saved-account-avatar{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:50%;background:#1877f2;color:#fff;font-size:11px;font-weight:800}
+.add-account-button{width:100%;margin-top:2px!important}
+.settings-logout{width:100%;margin-top:16px!important}

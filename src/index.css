@@ -387,3 +387,27 @@ body{overscroll-behavior-y:contain}
 .saved-account-avatar{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:50%;background:#1877f2;color:#fff;font-size:11px;font-weight:800}
 .add-account-button{width:100%;margin-top:2px!important}
 .settings-logout{width:100%;margin-top:16px!important}
+
+/* Account-add back navigation and clearer settings spacing */
+.auth-back-button{display:block;width:100%;margin-top:12px;padding:10px 14px}
+.settings-main-card{display:flex;flex-direction:column;gap:12px}
+.settings-main-card>button{margin:2px 0;min-height:40px}
+.settings-main-card .settings-account-switch{display:flex;flex-direction:column;gap:12px;margin-top:8px;padding-top:16px;border-top:1px solid var(--line)}
+.settings-main-card .settings-account-switch h3{margin:0}
+.settings-main-card .saved-account-option{margin:0}
+.settings-main-card .add-account-button{margin-top:2px}
+.settings-main-card .settings-logout{margin-top:8px}
+
+/* Friendly offline screen */
+.offline-screen{min-height:100dvh;display:grid;place-items:center;padding:22px;background:#f2f6fc;color:#172235}
+.offline-screen.dark{background:#111722;color:#f4f7fb}
+.offline-card{width:min(520px,94vw);padding:30px 26px;border-radius:22px;background:#fff;box-shadow:0 18px 60px #152b4a20;text-align:center}
+.offline-screen.dark .offline-card{background:#1c2533;color:#f4f7fb;box-shadow:0 18px 60px #0006}
+.offline-icon{width:78px;height:78px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:#e8f1ff;color:#1877f2}
+.offline-screen.dark .offline-icon{background:#263d5d;color:#8dbaff}
+.offline-card h1{font-size:clamp(21px,4vw,27px);line-height:1.25;margin:0 0 12px}
+.offline-card p,.offline-card li{font-size:13px;line-height:1.7;color:#64748b}
+.offline-screen.dark .offline-card p,.offline-screen.dark .offline-card li{color:#b7c2d2}
+.offline-card h3{font-size:14px;text-align:left;margin:22px 0 8px}
+.offline-card ul{text-align:left;padding-left:22px;margin:0 0 22px}
+.offline-card .primary{min-height:44px}

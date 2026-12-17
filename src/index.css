@@ -537,3 +537,121 @@ body{overscroll-behavior-y:contain}
 
 .story-owner-avatar .online-dot{right:-1px;bottom:-1px;width:13px;height:13px;border:2px solid #fff}
 .profile-online-dot{right:5px;bottom:6px;width:16px;height:16px;border:3px solid var(--surface)}
+
+
+/* Desktop + mobile Messenger: start at the chat list, then show one conversation. */
+.messenger-layout{display:block;min-height:520px}
+.messenger-layout.chat-list-open .chat-panel{display:none}
+.messenger-layout.chat-is-open .conversation-list{display:none}
+.messenger-layout.chat-is-open .chat-panel{display:flex;min-height:520px;height:calc(100dvh - 190px)}
+.messenger-layout.chat-is-open .chat-messages{max-height:none;min-height:0;flex:1}
+.messenger-layout.chat-is-open .chat-compose{flex:0 0 auto}
+.messenger-layout .conversation-list{width:100%;min-height:500px;max-height:calc(100dvh - 190px);overflow:auto;border:0;padding:12px}
+.messenger-online-friends{padding:5px 8px 14px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.messenger-online-friends>b{display:block;font-size:13px;margin-bottom:9px}
+.messenger-online-friends>div{display:flex;gap:14px;overflow-x:auto}
+.messenger-online-friends button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:2px;min-width:52px}
+.messenger-online-friends button small{font-size:10px;color:var(--muted);max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.messenger-layout .conversation-item{display:flex;align-items:center;padding:4px 7px;border-radius:12px;border-bottom:1px solid var(--line)}
+.messenger-layout .conversation-open{display:flex;flex-direction:row;align-items:center;gap:11px;flex:1;min-width:0;padding:9px 7px;text-align:left;font-size:13px}
+.messenger-layout .conversation-open .avatar{width:46px!important;height:46px!important;min-width:46px!important}
+.messenger-layout .conversation-identity{align-items:flex-start;text-align:left;gap:4px}
+.messenger-layout .conversation-identity b{font-size:14px}
+.messenger-layout .conversation-identity small{font-size:11px}
+.messenger-layout .chat-delete{width:34px;height:34px;flex:0 0 34px}
+.admin-settings-entry{display:flex;align-items:center;gap:9px;justify-content:center}
+.admin-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.admin-heading>div{flex:1;min-width:160px}
+.admin-heading h1{display:flex;align-items:center;gap:9px}
+.admin-user-list{padding:8px}
+.admin-user-row{width:100%;display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid var(--line);text-align:left;border-radius:9px}
+.admin-user-row:hover{background:var(--soft)}
+.admin-user-row>span:nth-child(2){display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.admin-user-row small,.admin-target-card>p{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.admin-user-id{font-family:monospace}
+.admin-user-status{font-size:11px;color:var(--muted)}
+.admin-target-card{text-align:center;display:flex;align-items:center;flex-direction:column;gap:9px;padding:24px}
+.admin-target-card h2{margin:4px 0 0}
+.admin-target-card code{font-size:11px;overflow-wrap:anywhere;max-width:100%;padding:8px;background:var(--soft);border-radius:8px}
+.admin-actions{display:flex;flex-direction:column;gap:9px;width:min(100%,420px);margin:14px auto}
+.admin-actions button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px}
+.admin-report-card{display:flex;flex-direction:column;gap:10px}
+.admin-report-option{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.admin-report-option input{accent-color:#1877f2;width:17px;height:17px}
+.restriction-screen{min-height:100dvh;display:grid;place-items:center;padding:20px}
+.restriction-card{width:min(100%,480px);background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px;display:flex;flex-direction:column;gap:14px;text-align:center;box-shadow:0 16px 48px #00000012}
+.restriction-icon{width:76px;height:76px;border-radius:50%;background:#fff0f0;color:#d92d20;display:grid;place-items:center;margin:auto}
+.restriction-card h1{font-size:23px;margin:0}.restriction-card p{color:var(--muted);line-height:1.6;font-size:13px}
+.restriction-card button{min-height:43px}
+@media(max-width:760px){.messenger-layout .conversation-list{min-height:calc(100dvh - 210px);max-height:none}.messenger-layout.chat-is-open .chat-panel{min-height:calc(100dvh - 190px);height:calc(100dvh - 190px)}.messenger-layout.chat-is-open .chat-compose{padding-bottom:calc(10px + env(safe-area-inset-bottom))}}
+
+/* Thought bubbles and Messenger-style friends row */
+.profile-avatar-wrap{position:relative}
+.thought-bubble{position:absolute;z-index:3;left:50%;top:-17px;transform:translateX(-50%);max-width:190px;min-width:92px;padding:9px 13px;border:1px solid rgba(15,23,42,.10);border-radius:18px;color:#20242b;font-size:12px;font-weight:600;line-height:1.25;box-shadow:0 5px 18px rgba(0,0,0,.12);white-space:normal;overflow-wrap:anywhere}
+.thought-bubble:after{content:"";position:absolute;left:50%;bottom:-6px;width:11px;height:11px;background:inherit;border-right:1px solid rgba(15,23,42,.08);border-bottom:1px solid rgba(15,23,42,.08);transform:translateX(-50%) rotate(45deg)}
+.thought-bubble.own{cursor:pointer}.thought-bubble.compact{position:absolute;top:-9px;left:50%;min-width:55px;max-width:78px;padding:4px 6px;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.messenger-thoughts{padding:12px 12px 10px;border-bottom:1px solid var(--border,#e5e7eb);overflow:hidden}
+.messenger-thoughts>b{display:block;font-size:13px;margin:0 0 10px 3px}
+.messenger-thought-row{display:flex;gap:13px;overflow-x:auto;padding:5px 2px 8px;scrollbar-width:thin}
+.messenger-thought-person{flex:0 0 62px;display:flex;align-items:center;flex-direction:column;gap:6px;background:transparent;border:0;padding:0;cursor:pointer;color:inherit;min-width:0}
+.messenger-thought-person small{font-size:11px;max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thought-avatar-wrap{position:relative;display:block;padding-top:8px}
+.friend-thought-bubble{position:absolute;top:-3px;left:50%;transform:translateX(-50%);z-index:2;max-width:72px;padding:3px 6px;border-radius:10px;color:#20242b;font-size:8px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.thought-editor{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.thought-preview{min-height:130px;border-radius:18px;display:grid;place-items:center;padding:24px;text-align:center;font-size:18px;font-weight:650;color:#20242b;overflow-wrap:anywhere;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.thought-editor textarea{width:100%;min-height:105px;padding:13px;border:1px solid var(--border,#dfe3e8);border-radius:12px;background:var(--surface,#fff);color:inherit;resize:vertical;font:inherit}
+.thought-color-picker{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.thought-color-picker b{width:100%;font-size:13px}
+.thought-color-picker button{width:29px;height:29px;border-radius:50%;border:1px solid rgba(0,0,0,.18);cursor:pointer}.thought-color-picker button.selected{outline:3px solid #1877f2;outline-offset:2px}
+@media(max-width:700px){.thought-bubble{top:-12px;max-width:145px}.messenger-thoughts{padding:10px}.thought-editor{margin:0 8px}}
+
+/* Messenger advanced controls */
+.messenger-head-actions{position:relative;margin-left:auto}.messenger-more-button{color:#858b95;background:#f0f1f3;border-radius:50%;width:34px;height:34px;font-weight:800;letter-spacing:2px}.messenger-more-menu{position:absolute;right:0;top:40px;z-index:30;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 28px #0002;border-radius:12px;padding:6px;min-width:160px}.messenger-more-menu button{display:block;width:100%;text-align:left;padding:10px;border-radius:8px}.messenger-more-menu button:hover{background:var(--soft)}.message-action-sheet{width:min(320px,90vw);background:var(--card);padding:12px;border-radius:16px;display:grid;gap:8px;box-shadow:0 15px 50px #0003}.message-action-sheet button{padding:12px;text-align:left;border-radius:9px;background:var(--soft)}.message-action-sheet .danger-text{color:#d33}.chat-bubble{user-select:none;touch-action:pan-y}.chat-bubble i{font-style:italic;color:var(--muted)}.messenger-modal{max-height:85vh;overflow:auto;display:grid;gap:12px}.group-avatar-upload{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px;border:1px solid var(--line);border-radius:10px}.group-friend-select{display:grid;gap:8px;max-height:260px;overflow:auto}.group-friend-select label,.private-friend-row{display:flex;align-items:center;gap:10px;padding:7px;border-bottom:1px solid var(--line)}.group-member-row{display:flex;align-items:center;justify-content:space-between;padding:8px;border-bottom:1px solid var(--line)}.danger-button{background:#c83232;color:white;border-radius:9px;padding:11px}.chat-title-button{padding:0}.messenger-layout .online-dot{background:#22c55e}
+.private-chat-list-head{display:flex;align-items:center;justify-content:space-between;padding:7px 8px;border-bottom:1px solid var(--line)}.private-chat-list-head .primary{width:30px;height:30px;padding:0;border-radius:50%;font-size:20px}.chat-title-text{display:block;text-align:left;font-weight:700}.chat-title-text b{font-weight:700}
+.group-admin-label{display:inline-block;margin-left:7px;padding:2px 6px;border-radius:8px;background:#e8f2ff;color:#1767bd;font-size:10px;font-weight:700}
+
+/* Desktop visibility fix: keep Messenger menu and Groups create action visible */
+.main-content>.messenger-page-heading,.main-content>.groups-page-heading{display:flex!important;align-items:center;justify-content:space-between;gap:12px;margin:0 0 17px;padding:0 0 4px}
+.messenger-page-heading .messenger-head-actions{display:flex;align-items:center;position:relative;z-index:40}
+.messenger-page-heading .messenger-more-button{display:grid;place-items:center;min-width:34px;min-height:34px;cursor:pointer}
+.groups-page-heading .primary{display:inline-flex;align-items:center;gap:6px}
+@media(max-width:760px){.main-content>.messenger-page-heading,.main-content>.groups-page-heading{display:flex!important}}
+
+
+/* Stable, aligned friend rows in the Create Group picker */
+.auth-modal .group-friend-select{display:flex;flex-direction:column;gap:0;width:100%;max-height:300px;overflow-y:auto;overflow-x:hidden}
+.auth-modal .group-friend-option{box-sizing:border-box!important;display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;width:100%!important;min-height:62px;padding:9px 12px!important;margin:0!important;border:0!important;border-bottom:1px solid var(--line)!important;text-align:left!important;cursor:pointer}
+.auth-modal .group-friend-identity{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.auth-modal .group-friend-name{display:flex;flex-direction:column;gap:3px;min-width:0;overflow:hidden}
+.auth-modal .group-friend-name b{font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.auth-modal .group-friend-name small{font-size:11px;color:var(--muted);font-weight:400}
+.auth-modal .group-friend-option>input[type="checkbox"]{appearance:auto!important;-webkit-appearance:checkbox!important;display:block!important;flex:0 0 18px!important;width:18px!important;height:18px!important;min-width:18px!important;margin:0 2px 0 10px!important;padding:0!important;border:initial!important;background:transparent!important;accent-color:var(--blue);cursor:pointer}
+
+/* Private chat: password-free dedicated inbox and profile-entry confirmation */
+.private-chat-empty{min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:var(--muted,#667085);padding:24px}
+.private-chat-empty b{color:var(--text,#202124);font-size:16px}
+.private-chat-empty small{font-size:13px}
+.private-chat-plus{width:62px;height:62px;border:0;border-radius:50%;background:var(--primary,#1877f2);color:#fff;font-size:38px;line-height:1;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px #1877f233}
+.private-confirm-modal{text-align:center;max-width:380px}
+.private-confirm-modal h2{margin:4px 0 10px}
+.private-confirm-modal p{margin:0 0 22px;color:var(--muted,#667085)}
+.private-confirm-actions{display:flex;gap:12px;justify-content:center}
+.private-confirm-actions button{min-width:104px}
+
+
+/* Private chat list actions and friend picker polish */
+.private-chat-action-menu{width:min(340px,92vw);padding:16px}
+.private-chat-action-menu>b{font-size:14px;padding:3px 8px 8px;overflow-wrap:anywhere}
+.private-chat-action-menu button{min-height:42px}
+.private-friend-row{width:100%;min-height:58px;text-align:left}
+.private-friend-row>span{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:13px}
+.private-friend-row>span small{font-size:11px;color:var(--muted)}
+.private-chat-list-head{position:sticky;top:0;z-index:3;background:var(--surface)}
+.conversation-item{touch-action:pan-y}
+
+
+/* Messenger conversation search */
+.messenger-chat-search{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:9px;padding:10px 12px;margin:0 0 8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--muted)}
+.messenger-chat-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:13px;padding:3px 0}
+.messenger-chat-search input::placeholder{color:var(--muted)}
+.messenger-chat-search button{width:25px;height:25px;border-radius:50%;background:var(--soft);color:var(--text);font-size:19px;line-height:1}
+.dark .messenger-chat-search{background:var(--surface);border-color:var(--line)}

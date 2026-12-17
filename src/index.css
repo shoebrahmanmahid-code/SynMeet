@@ -480,3 +480,60 @@ body{overscroll-behavior-y:contain}
 .top-tab-badge{position:absolute;top:7px;right:18px;min-width:17px;height:17px;padding:0 5px;border-radius:12px;background:#e53950;color:#fff;font-size:10px;font-style:normal;font-weight:800;line-height:17px;text-align:center}
 .friend-request-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:12px;background:#e53950;color:#fff;font-size:11px;vertical-align:middle}
 .friend-request-delete{display:inline-flex;align-items:center;gap:6px}
+
+
+/* SynMeet story cards: horizontal Facebook-style layout matching the supplied reference. */
+.stories-strip{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;padding:2px 0 13px;margin-bottom:10px;scrollbar-width:thin;scroll-snap-type:x proximity}
+.story-create,.story-chip{position:relative;flex:0 0 130px;width:130px;height:178px;min-height:178px;border-radius:17px;overflow:hidden;background:var(--surface);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:0;font-size:13px;font-weight:750;scroll-snap-align:start;box-shadow:0 2px 7px #10213b0a}
+.story-create{justify-content:flex-start;background:var(--surface);color:var(--text);padding:0}
+.story-create-media{width:100%;height:68%;display:grid;place-items:center;background:#e8f3ff}
+.story-create-media svg{width:44px;height:44px;padding:10px;border-radius:50%;background:#1877f2;color:white;stroke-width:2.4}
+.story-create>b{height:32%;display:grid;place-items:center;font-size:13px}
+.story-chip img,.story-chip video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.story-chip:after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,#0009);z-index:1}
+.story-chip .story-owner-avatar{position:absolute;z-index:2;top:10px;left:10px;width:48px;height:48px;border-radius:50%;padding:3px;background:#1877f2;border:2px solid #fff;display:grid;place-items:center}
+.story-chip .story-owner-avatar .avatar{width:38px!important;height:38px!important;min-width:38px!important;border:1px solid white}
+.story-chip .story-group-name{position:absolute;z-index:3;left:10px;right:7px;bottom:11px;color:#fff;text-align:left;text-shadow:0 1px 4px #000;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.story-chip .story-text-thumb{inset:0;z-index:0;font-size:15px;padding:18px 10px 40px}
+.story-chip.story-group-chip{justify-content:flex-end}
+
+/* Active status indicators */
+.avatar-online-wrap{position:relative;display:inline-flex;flex:0 0 auto}
+.online-dot,.chat-active-dot{width:12px;height:12px;border-radius:50%;background:#22c55e;border:2px solid var(--surface);position:absolute;right:0;bottom:0;z-index:4;box-shadow:0 0 0 1px #fff}
+.chat-active-dot{position:static;display:inline-block;width:10px;height:10px;flex:0 0 10px;opacity:.25}
+.chat-active-dot.online{opacity:1;background:#22c55e}
+
+/* Conversation header and phone-first Messenger navigation */
+.chat-conversation-head{min-height:62px;display:flex;align-items:center;gap:10px;padding:9px 13px;border-bottom:1px solid var(--line);background:var(--surface)}
+.chat-conversation-head>div{display:flex;flex-direction:column;min-width:0;gap:2px}
+.chat-conversation-head>div b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-conversation-head>div small{font-size:11px;color:var(--muted)}
+.chat-back-button{display:inline-flex;align-items:center;gap:5px;padding:8px 10px;border-radius:9px;background:var(--soft);font-size:12px;font-weight:700;white-space:nowrap}
+.chat-back-button svg{transform:rotate(90deg)}
+.messenger-layout{min-height:520px}
+.conversation-identity{display:flex;flex-direction:column;min-width:0;gap:3px;flex:1}
+.conversation-identity small{color:var(--muted)}
+@media(max-width:760px){
+ .stories-strip{gap:10px;padding:2px 0 12px}
+ .story-create,.story-chip{flex-basis:116px;width:116px;height:164px;min-height:164px;border-radius:15px}
+ .story-create-media{height:68%}
+ .story-create>b{font-size:12px}
+ .messenger-layout{display:block;min-height:calc(100dvh - 190px);border-radius:12px}
+ .messenger-layout .conversation-list{width:100%;min-height:calc(100dvh - 210px);max-height:none;border:0;padding:9px;gap:7px}
+ .messenger-layout .conversation-item{display:flex;align-items:center;padding:4px 5px;border-radius:12px;border-bottom:1px solid var(--line)}
+ .messenger-layout .conversation-open{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:11px;flex:1;min-width:0;padding:9px 7px;text-align:left;font-size:13px}
+ .messenger-layout .conversation-open .avatar{width:48px!important;height:48px!important;min-width:48px!important}
+ .messenger-layout .conversation-identity{align-items:flex-start;text-align:left;gap:4px}
+ .messenger-layout .conversation-identity b{font-size:14px}
+ .messenger-layout .conversation-identity small{font-size:11px}
+ .messenger-layout .chat-delete{width:34px;height:34px;flex:0 0 34px}
+ .messenger-layout.chat-list-open .chat-panel{display:none}
+ .messenger-layout.chat-is-open .conversation-list{display:none}
+ .messenger-layout.chat-is-open .chat-panel{display:flex;min-height:calc(100dvh - 190px);height:calc(100dvh - 190px)}
+ .messenger-layout.chat-is-open .chat-messages{max-height:none;min-height:0;flex:1}
+ .messenger-layout.chat-is-open .chat-compose{flex:0 0 auto;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+ .chat-conversation-head{position:sticky;top:0;z-index:5}
+}
+
+.story-owner-avatar .online-dot{right:-1px;bottom:-1px;width:13px;height:13px;border:2px solid #fff}
+.profile-online-dot{right:5px;bottom:6px;width:16px;height:16px;border:3px solid var(--surface)}

@@ -5,7 +5,7 @@ import {
   UserRound, X, Send, Share2, Trash2, Edit3, Save, Camera, Sun, Moon,
   LogOut, Smile, Check, Paperclip, ShieldCheck, UserPlus, MessageSquare,
   UsersRound, Lock, Globe, ChevronDown, BadgeCheck, Download, Languages, Crown, BarChart3,
-  Rocket, Sparkles, XCircle, UserCheck, SendHorizontal, Eye, WifiOff, Zap, ShieldAlert, ShieldCheck as ShieldCheckIcon, UserCog, Ban, Flag, ArrowLeft, Unlock, Volume2, VolumeX
+  Rocket, Sparkles, XCircle, UserCheck, SendHorizontal, Eye, WifiOff, Zap, ShieldAlert, ShieldCheck as ShieldCheckIcon, UserCog, Ban, Flag, ArrowLeft, Unlock, Volume2, VolumeX, Phone, PhoneOff, Mic, MicOff
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import synmeetMark from "./assets/synmeet-light-logo.webp";
@@ -45,6 +45,16 @@ const EMOJI_CATEGORIES = (() => {
   return [take('Faces & people',people),take('Food & drink',food),take('Nature',plants),take('Animals',animals),take('Travel & places',travel),take('Activities',activities),take('Objects',objects),take('Symbols',symbols),take('Flags',flags),take('More emojis',ALL_CHAT_EMOJIS)];
 })();
 const REACTION_ICON = {like:"👍",love:"❤️",care:"🥰",haha:"😂",wow:"😮",sad:"😢",angry:"😡"};
+const CAPTION_FONT_FAMILIES = {
+  default: 'Arial, Helvetica, sans-serif',
+  serif: 'Georgia, "Times New Roman", serif',
+  rounded: '"Trebuchet MS", Arial, sans-serif',
+  mono: '"Courier New", monospace',
+  elegant: '"Palatino Linotype", Palatino, serif',
+  modern: 'Verdana, Geneva, sans-serif',
+  bold: 'Impact, "Arial Black", sans-serif',
+  handwritten: '"Comic Sans MS", "Segoe Print", cursive'
+};
 const fmt = d => {
   if(!d) return "";
   const date=new Date(d), now=new Date(), diff=Math.max(0,now-date), mins=Math.floor(diff/60000);
@@ -92,8 +102,114 @@ function ReelScreen({reel,userId,actorName,onOpenProfile,onError,onDelete,onShar
   return <article className="reel-screen" style={{position:"relative"}}><video ref={videoRef} src={reel.video_url} loop playsInline controls={false} muted={muted} onClick={e=>{const v=e.currentTarget;if(v.paused)v.play().then(()=>setTapToPlay(false)).catch(()=>setTapToPlay(true));else v.pause();}}/><button type="button" className="reel-volume-toggle" onClick={toggleMute} aria-label={muted?"Turn sound on":"Turn sound off"} title={muted?"Sound off · Turn on":"Sound on · Turn off"}>{muted?<VolumeX size={22}/>:<Volume2 size={22}/>}</button><div className="reel-overlay"><button className="reel-author" onClick={()=>onOpenProfile(reel.user_id)}><Avatar src={reel.author?.avatar_url} name={reel.author?.full_name}/><b>{reel.author?.full_name||"SynMeet member"} {reel.author?.is_verified&&<BadgeCheck className="verified-badge"/>}</b></button>{reel.caption&&<p>{reel.caption}</p>}<span>{viewCount} views · {tapToPlay?"Tap video to play with sound":"Sound on"}</span></div><div className="reel-actions"><button className={liked?"liked":""} onClick={toggleLike}><Heart fill={liked?"currentColor":"none"}/><small>{likeCount}</small></button><button onClick={loadComments}><MessageCircle/><small>Comment</small></button><button onClick={share}><Share2/><small>Share</small></button><button onClick={()=>onAddToStory?.(reel)}><Plus/><small>Story</small></button><button className={saved?"liked":""} onClick={()=>onSave?.(reel.id)}><Bookmark/><small>{saved?"Saved":"Save"}</small></button>{reel.user_id===userId&&<button className="reel-delete-action" onClick={()=>onDelete?.(reel.id)} title="Delete your Reel"><Trash2/><small>Delete</small></button>}</div>{commentOpen&&<section className="reel-comments-panel"><header><b>Comments</b><button onClick={()=>setCommentOpen(false)}><X/></button></header><div className="reel-comments-list">{comments.map(c=><p key={c.id}><b>{c.user_id===userId?"You":"Member"}</b> {c.content}</p>)}{!comments.length&&<small>No comments yet.</small>}</div><form onSubmit={sendComment}><input value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="Write a comment…"/><button disabled={!commentText.trim()}><Send/></button></form></section>}</article>;
 }
 
+function PostFeedVideo({src,onOpen}) {
+  const [ratio,setRatio]=useState("16 / 9");
+  return <button type="button" className="post-feed-video-wrap" onClick={onOpen}
+    aria-label="Open this video in Reels"
+    style={{position:"relative",display:"block",width:"100%",maxWidth:"100%",minWidth:0,padding:0,border:0,background:"#000",overflow:"hidden",borderRadius:10,cursor:"pointer",aspectRatio:ratio}}>
+    <video src={src} playsInline preload="metadata" controls={false}
+      onLoadedMetadata={e=>{const v=e.currentTarget;if(v.videoWidth&&v.videoHeight)setRatio(`${v.videoWidth} / ${v.videoHeight}`);}}
+      style={{position:"absolute",inset:0,display:"block",width:"100%",height:"100%",maxWidth:"100%",objectFit:"cover",background:"#000",pointerEvents:"none"}} />
+    <span aria-hidden="true" style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",width:68,height:68,border:0,borderRadius:"50%",background:"rgba(0,0,0,.72)",color:"#fff",display:"grid",placeItems:"center",fontSize:30,boxShadow:"0 2px 14px rgba(0,0,0,.28)"}}>▶</span>
+  </button>;
+}
+
+function PostVideoReelScreen({post,context}) {
+  const {user,profile,reactions,react,comment,sharePost,addPostToStory,savePost,savedIds,deletePost,openUserProfile}=context;
+  const videoRef=useRef(null);
+  const [commentOpen,setCommentOpen]=useState(false);
+  const [comments,setComments]=useState([]);
+  const [commentText,setCommentText]=useState("");
+  const [playing,setPlaying]=useState(false);
+  const [soundBlocked,setSoundBlocked]=useState(false);
+  const [viewCount,setViewCount]=useState(post.view_count||0);
+  const [showComments,setShowComments]=useState(false);
+  const mine=reactions?.[post.id];
+  const isSaved=savedIds?.includes(post.id);
+  const isOwner=user?.id===post.user_id;
+
+  useEffect(()=>{
+    const video=videoRef.current;
+    if(!video)return;
+    let counted=false;
+    const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
+      if(entry.isIntersecting&&entry.intersectionRatio>=0.65){
+        video.muted=false;
+        video.play().then(()=>{setPlaying(true);setSoundBlocked(false);}).catch(()=>{
+          video.muted=true;
+          video.play().then(()=>setPlaying(true)).catch(()=>setPlaying(false));
+          setSoundBlocked(true);
+        });
+        if(!counted&&user?.id&&post.user_id!==user.id){
+          counted=true;
+          supabase.from("post_views").upsert({post_id:post.id,user_id:user.id},{onConflict:"post_id,user_id",ignoreDuplicates:true}).select("id").then(({data,error})=>{
+            if(error)setViewCount(v=>v);else if(data?.length)setViewCount(v=>v+1);
+          });
+        }
+      }else{
+        video.pause();
+        setPlaying(false);
+      }
+    }),{threshold:[0.2,0.65,0.9]});
+    observer.observe(video);
+    return()=>{observer.disconnect();video.pause();};
+  },[post.id,user?.id]);
+
+  const togglePlay=()=>{
+    const video=videoRef.current;
+    if(!video)return;
+    if(video.paused){
+      video.muted=false;
+      video.play().then(()=>{setPlaying(true);setSoundBlocked(false);}).catch(()=>setSoundBlocked(true));
+    }else{video.pause();setPlaying(false);}
+  };
+  const loadComments=async()=>{
+    if(commentOpen){setCommentOpen(false);return;}
+    const {data,error}=await supabase.from("comments").select("id,user_id,content,created_at").eq("post_id",post.id).order("created_at",{ascending:true});
+    if(error){context.setError?.(error.message);return;}
+    setComments(data||[]);
+    setCommentOpen(true);
+  };
+  const sendComment=async e=>{
+    e.preventDefault();
+    if(!commentText.trim())return;
+    await comment(post.id,commentText.trim());
+    setComments(v=>[...v,{id:`local-${Date.now()}`,user_id:user?.id,content:commentText.trim(),created_at:new Date().toISOString()}]);
+    setCommentText("");
+  };
+  const toggleLike=()=>react(post.id,mine||"like");
+  const ownerName=post.author?.full_name||post.author_name||profile?.full_name||"SynMeet member";
+  return <article data-reel-id={`post-${post.id}`} className="reel-screen post-video-reel-screen" style={{position:"relative",width:"100%",maxWidth:"100%",minWidth:0,minHeight:"min(78vh,760px)",margin:"0 auto 16px",background:"#000",overflow:"hidden",scrollSnapAlign:"start"}}>
+    <video ref={videoRef} src={post.video_url} playsInline preload="auto" loop
+      onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)}
+      onClick={togglePlay}
+      style={{display:"block",width:"100%",height:"min(78vh,760px)",maxHeight:760,objectFit:"contain",background:"#000",cursor:"pointer"}}/>
+    {!playing&&<button type="button" aria-label="Play video" onClick={togglePlay} style={{position:"absolute",left:"50%",top:"50%",transform:"translate(-50%,-50%)",width:68,height:68,border:0,borderRadius:"50%",background:"rgba(0,0,0,.58)",color:"#fff",fontSize:30,display:"grid",placeItems:"center",zIndex:3}}>▶</button>}
+    {soundBlocked&&<button type="button" onClick={()=>{const v=videoRef.current;if(v){v.muted=false;v.play().then(()=>setSoundBlocked(false)).catch(()=>{});}}} style={{position:"absolute",left:"50%",top:"calc(50% + 52px)",transform:"translateX(-50%)",zIndex:4,border:0,borderRadius:20,padding:"8px 14px",background:"rgba(0,0,0,.72)",color:"#fff"}}>Tap to enable sound</button>}
+    <div className="reel-volume-toggle" style={{position:"absolute",right:76,bottom:110,zIndex:4}}><button type="button" onClick={()=>{const v=videoRef.current;if(v){v.muted=!v.muted;setSoundBlocked(v.muted);}}} aria-label="Toggle sound" title="Toggle sound">{videoRef.current?.muted?<VolumeX size={22}/>:<Volume2 size={22}/>}</button></div>
+    <div className="reel-overlay">
+      <button className="reel-author" onClick={()=>openUserProfile?.(post.user_id)}><Avatar src={post.author?.avatar_url} name={ownerName}/><b>{ownerName} {post.author?.is_verified&&<BadgeCheck className="verified-badge"/>}</b></button>
+      {post.content&&<p>{post.content}</p>}
+      <span>{viewCount} views · {soundBlocked?"Tap to enable sound":"Sound on"}</span>
+    </div>
+    <div className="reel-actions">
+      <button className={mine?"liked":""} onClick={toggleLike}><Heart fill={mine?"currentColor":"none"}/><small>{mine?"Liked":"Like"}</small></button>
+      <button onClick={loadComments}><MessageCircle/><small>Comment</small></button>
+      <button onClick={()=>sharePost?.(post)}><Share2/><small>Share</small></button>
+      <button onClick={()=>addPostToStory?.(post)}><Plus/><small>Story</small></button>
+      <button className={isSaved?"liked":""} onClick={()=>savePost?.(post.id)}><Bookmark/><small>{isSaved?"Saved":"Save"}</small></button>
+      {isOwner&&<button className="reel-delete-action" onClick={()=>deletePost?.(post.id)} title="Delete your video post"><Trash2/><small>Delete</small></button>}
+    </div>
+    {commentOpen&&<section className="reel-comments-panel">
+      <header><b>Comments</b><button onClick={()=>setCommentOpen(false)}><X/></button></header>
+      <div className="reel-comments-list">{comments.map(c=><p key={c.id}><b>{c.user_id===user?.id?"You":"Member"}</b> {c.content}</p>)}{!comments.length&&<small>No comments yet.</small>}</div>
+      <form onSubmit={sendComment}><input value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="Write a comment…"/><button disabled={!commentText.trim()}><Send/></button></form>
+    </section>}
+  </article>;
+}
+
 function PostCard({post,context}){
-    const {user,viewedPostsRef,setError,setPostStats,reactions,comments,react,openUserProfile,postStats,editPost,deletePost,savePost,sharePost,addPostToStory,savedIds,comment,editComment,deleteComment}=context;
+    const {user,viewedPostsRef,setError,setPostStats,reactions,comments,react,openUserProfile,openPostVideo,postStats,editPost,deletePost,savePost,sharePost,addPostToStory,savedIds,comment,editComment,deleteComment}=context;
     const postElement=useRef(null);
     useEffect(()=>{
       if(!user||post.user_id===user.id)return;
@@ -107,7 +223,7 @@ function PostCard({post,context}){
       }),{threshold:[0.25,0.55,0.8]});
       observer.observe(node);return()=>observer.disconnect();
     },[post.id,user?.id]);
-    const [commentText,setCommentText]=useState("");const [replyTo,setReplyTo]=useState(null);const [editing,setEditing]=useState(false);const [editText,setEditText]=useState(post.content||"");const [showComments,setShowComments]=useState(false);const [reactionPicker,setReactionPicker]=useState(false);const holdTimer=useRef(null);const suppressReactionClick=useRef(false);const [commentEditing,setCommentEditing]=useState(null);const [commentEditText,setCommentEditText]=useState("");const author=post.author||{};const mine=reactions[post.id];const list=comments[post.id]||[];
+    const [captionExpanded,setCaptionExpanded]=useState(false);const [commentText,setCommentText]=useState("");const [replyTo,setReplyTo]=useState(null);const [editing,setEditing]=useState(false);const [editText,setEditText]=useState(post.content||"");const [showComments,setShowComments]=useState(false);const [reactionPicker,setReactionPicker]=useState(false);const holdTimer=useRef(null);const suppressReactionClick=useRef(false);const [commentEditing,setCommentEditing]=useState(null);const [commentEditText,setCommentEditText]=useState("");const author=post.author||{};const mine=reactions[post.id];const list=comments[post.id]||[];
     const startReactionHold=()=>{suppressReactionClick.current=false;holdTimer.current=window.setTimeout(()=>{suppressReactionClick.current=true;setReactionPicker(true);},450);};
     const cancelReactionHold=()=>{if(holdTimer.current){window.clearTimeout(holdTimer.current);holdTimer.current=null;}};
     const chooseReaction=value=>{setReactionPicker(false);react(post.id,value);};
@@ -115,15 +231,17 @@ function PostCard({post,context}){
     let rawMedia=post.media_urls;
     if(typeof rawMedia==="string"){try{const parsed=JSON.parse(rawMedia);rawMedia=Array.isArray(parsed)?parsed:[rawMedia];}catch{rawMedia=[rawMedia];}}
     const media=Array.isArray(rawMedia)&&rawMedia.length?rawMedia.filter(Boolean):[post.video_url,post.media_url,post.image_url].filter(Boolean);
+    const hasPhotoMedia=media.some(src=>!(/\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(String(src))||/\/(video|videos)\//i.test(String(src))))&&post.post_type!=="video";
+    const singleVideoMedia=media.length===1&&(post.post_type==="video"||post.media_type==="video"||post.video_url===media[0]||/\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(String(media[0]))||/\/(video|videos)\//i.test(String(media[0])));
     return <article ref={postElement} data-post-id={post.id} className="post-card"><header className="post-head"><button className="profile-open-avatar" onClick={()=>openUserProfile(post.user_id)} aria-label="Open profile"><Avatar src={author.avatar_url} name={author.full_name} verified={author.is_verified}/></button><div className="post-author"><strong><button className="author-link" onClick={()=>openUserProfile(post.user_id)}>{author.full_name||"SynMeet member"}</button> {author.is_verified&&<BadgeCheck className="verified-badge" title="Verified"/>}</strong><span>{author.username?`@${author.username} · `:""}{fmt(post.created_at)} · {post.audience||"public"}</span></div>
       {post.user_id===user?.id&&<div className="post-menu-wrap"><button className="icon-btn" onClick={()=>setEditing(v=>!v)}><MoreHorizontal/></button>{editing&&<div className="post-menu"><button onClick={()=>setEditing("edit")}><Edit3 size={15}/> Edit</button><button className="danger-text" onClick={()=>deletePost(post.id)}><Trash2 size={15}/> Delete</button></div>}</div>}</header>
       {editing==="edit"&&<div className="edit-inline"><textarea value={editText} onChange={e=>setEditText(e.target.value)}/><button className="primary" onClick={()=>{editPost(post.id,editText);setEditing(false);}}>Save</button></div>}
-      {post.content&&<p className={`post-text post-text-${post.text_background||"plain"} post-font-${post.text_font||"default"}`}>{post.content}</p>}{post.feeling&&<p className="muted small">Feeling {post.feeling}</p>}
-      {media.length>0&&<div className="post-media-grid">{media.map((src,i)=>{
+      {post.content&&<><p className={`post-text post-text-${post.text_background||"plain"} post-font-${post.text_font||"default"}${hasPhotoMedia?" post-text-photo-caption":""}`} style={{fontFamily:CAPTION_FONT_FAMILIES[post.text_font]||CAPTION_FONT_FAMILIES.default,fontSize:hasPhotoMedia?16:18,lineHeight:hasPhotoMedia?1.45:1.45,...(hasPhotoMedia?{minHeight:0,padding:"10px 14px",margin:"8px 0 10px",textAlign:"left",fontWeight:600,display:captionExpanded?"block":"-webkit-box",WebkitBoxOrient:"vertical",...(captionExpanded?{overflow:"visible"}:{WebkitLineClamp:3,overflow:"hidden",textOverflow:"ellipsis"})}:(!captionExpanded?{display:"-webkit-box",WebkitBoxOrient:"vertical",WebkitLineClamp:3,overflow:"hidden",textOverflow:"ellipsis"}:{}))}}>{post.content}</p>{post.content.length>100&&<button type="button" className="caption-more-button" onClick={()=>setCaptionExpanded(v=>!v)} style={{border:0,background:"transparent",color:"var(--primary,#1877f2)",fontWeight:600,cursor:"pointer",padding:"2px 0 8px"}}>{captionExpanded?"See less":"See more"}</button>}</>}{post.feeling&&<p className="muted small">Feeling {post.feeling}</p>}
+      {media.length>0&&<div className="post-media-grid" style={{display:"grid",gridTemplateColumns:media.length===1?"minmax(0,1fr)":"repeat(2,minmax(0,1fr))",width:"100%",maxWidth:"100%",minWidth:0,boxSizing:"border-box",gap:4,justifyItems:"stretch",alignItems:"stretch"}}>{media.map((src,i)=>{
         const isVideo=post.post_type==="video"||post.media_type==="video"||post.video_url===src||/\.(mp4|webm|ogg|mov|m4v)(\?|$)/i.test(String(src))||/\/(video|videos)\//i.test(String(src));
         return isVideo
-          ? <video key={src+i} src={src} controls playsInline preload="metadata" className="post-video" style={{display:"block",width:"100%",maxHeight:600,objectFit:"contain",background:"#000",borderRadius:10}} />
-          : <img key={src+i} src={src} alt="Post media"/>;
+          ? <PostFeedVideo key={src+i} src={src} onOpen={()=>openPostVideo?.(post,src)}/>
+          : <img key={src+i} src={src} alt="Post media" style={{display:"block",width:"100%",maxWidth:"100%",height:"auto",minWidth:0,objectFit:"cover",borderRadius:10,justifySelf:"stretch"}}/>;
       })}</div>}
       <div className="post-stats"><span>{REACTION_ICON[mine]||"👍"} {postStats[post.id]?.likes||0} likes · {list.length} comments · {postStats[post.id]?.views||0} views</span><button onClick={()=>setShowComments(v=>!v)}>View comments</button></div>
       <div className="post-actions">
@@ -161,6 +279,7 @@ export default function App() {
   const [isOnline,setIsOnline]=useState(()=>typeof navigator==="undefined"?true:navigator.onLine);
   const [addAccountFlow,setAddAccountFlow]=useState(false);
   const [selectedReelId,setSelectedReelId]=useState(null),[feedRounds,setFeedRounds]=useState(0),[reelRounds,setReelRounds]=useState(0);
+  const [selectedPostVideo,setSelectedPostVideo]=useState(null);
   const [pendingPostId,setPendingPostId]=useState(null);
   const [welcomeStep,setWelcomeStep]=useState(-1);
   const [friendsModalOpen,setFriendsModalOpen]=useState(false),[friendSearch,setFriendSearch]=useState("");
@@ -192,6 +311,15 @@ export default function App() {
   const [friendIsTyping,setFriendIsTyping]=useState(false);
   const [chatAction,setChatAction]=useState(null),[mediaViewer,setMediaViewer]=useState(null),[profileBlockedByThem,setProfileBlockedByThem]=useState(false),[blockedByUsers,setBlockedByUsers]=useState([]),[mutedConversationIds,setMutedConversationIds]=useState([]);
   const [onlineUserIds,setOnlineUserIds]=useState(()=>new Set());
+  // One-to-one WebRTC voice calling (Supabase Realtime is used only for signaling).
+  const [voiceCall,setVoiceCall]=useState(null),[voiceMuted,setVoiceMuted]=useState(false),[voiceElapsed,setVoiceElapsed]=useState(0),[voiceCallLogs,setVoiceCallLogs]=useState([]);
+  const voicePcRef=useRef(null),voiceLocalStreamRef=useRef(null),voiceRemoteAudioRef=useRef(null),voiceSignalChannelRef=useRef(null);
+  const voiceCallRef=useRef(null),voicePendingCandidatesRef=useRef([]),voiceLocalCandidatesRef=useRef([]),voiceSignalReadyRef=useRef(false);
+  const voiceRingtoneRef=useRef({context:null,timer:null});
+  const saveVoiceCallLog=(entry)=>{if(!user?.id)return;setVoiceCallLogs(previous=>{const next=[{...entry,updatedAt:Date.now()},...previous.filter(x=>x.id!==entry.id)].slice(0,100);try{localStorage.setItem(`synmeet-voice-logs-${user.id}`,JSON.stringify(next));}catch{}return next;});};
+  useEffect(()=>{if(!user?.id)return;try{setVoiceCallLogs(JSON.parse(localStorage.getItem(`synmeet-voice-logs-${user.id}`)||"[]"));}catch{setVoiceCallLogs([]);}},[user?.id]);
+  // Keep the latest signal handler without rebuilding the Realtime subscription.
+  const voiceSignalHandlerRef=useRef(null);
   const isSynMeetAdmin=(user?.email||"").toLowerCase()==="shoebrahmanmahid@gmail.com";
   const [adminUsers,setAdminUsers]=useState([]),[adminTarget,setAdminTarget]=useState(null),[adminReportReason,setAdminReportReason]=useState("Unusual posting activity"),[adminBusy,setAdminBusy]=useState(false),[myRestriction,setMyRestriction]=useState(null),[restrictionChecked,setRestrictionChecked]=useState(false);
   const [authOpen,setAuthOpen]=useState(false),[authMode,setAuthMode]=useState("login"),[authName,setAuthName]=useState(""),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[authBusy,setAuthBusy]=useState(false),[authError,setAuthError]=useState(""),[authMessage,setAuthMessage]=useState("");
@@ -540,7 +668,7 @@ export default function App() {
       .on("postgres_changes",{event:"*",schema:"public",table:"user_thoughts"},()=>loadSocial())
       .on("postgres_changes",{event:"*",schema:"public",table:"friend_requests",filter:`receiver_id=eq.${user.id}`},()=>loadSocial())
       .on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:`user_id=eq.${user.id}`},payload=>{playPublishSound();loadSocial();if(payload.new?.kind==="account_restricted"){supabase.rpc("synmeet_my_restriction").then(({data})=>setMyRestriction(data||null));}})
-      .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},payload=>{loadConversations();if(activeConversation===payload.new?.conversation_id)loadMessages(activeConversation);})
+      .on("postgres_changes",{event:"*",schema:"public",table:"messages"},payload=>{loadConversations();const conversationId=payload.new?.conversation_id||payload.old?.conversation_id;if(activeConversation===conversationId)loadMessages(activeConversation);})
       .on("postgres_changes",{event:"*",schema:"public",table:"conversation_reads"},payload=>{const changed=payload.new||payload.old;if(changed?.user_id&&changed.user_id!==user.id){loadConversations();if(activeConversation===changed.conversation_id)loadMessages(activeConversation);}})
       .subscribe();
     return()=>{supabase.removeChannel(channel);};
@@ -564,6 +692,7 @@ export default function App() {
   useEffect(()=>{if(page!=="Home"||!pendingPostId)return;const timer=window.setTimeout(()=>{const target=document.querySelector(`[data-post-id="${pendingPostId}"]`);if(target){target.scrollIntoView({behavior:"smooth",block:"center"});target.classList.add("notification-target-highlight");window.setTimeout(()=>target.classList.remove("notification-target-highlight"),2200);}setPendingPostId(null);},180);return()=>window.clearTimeout(timer);},[page,pendingPostId,posts.length]);
   const go=name=>{if(name!=="Messages"&&privateUnlocked)setPrivateUnlocked(false);setPage(name);setMenuOpen(false);};
   const openReel=(id)=>{setSelectedReelId(id);go("Reels");};
+  const openPostVideo=(post,src)=>{setSelectedPostVideo({...post,video_url:src});setSelectedReelId(null);go("Reels");};
   const openAuth=mode=>{setAuthMode(mode);setAuthError("");setAuthMessage("");setAuthOpen(true);};
   const authSubmit=async e=>{e.preventDefault();setAuthBusy(true);setAuthError("");setAuthMessage("");try{
     if(authMode==="signup"){const {data,error:e2}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{full_name:authName.trim()}}});if(e2)throw e2;if(data.session){setAuthOpen(false);setAddAccountFlow(false);}else setAuthMessage("Account created. Check your email to confirm.");}
@@ -930,6 +1059,247 @@ export default function App() {
   const addAnotherAccount=()=>{setEmail("");setPassword("");setAuthMode("login");setAuthError("");setAuthMessage("Sign in to add another account to this device.");setAddAccountFlow(true);setAuthOpen(true);};
   const backFromAddAccount=()=>{setAuthOpen(false);setAddAccountFlow(false);setAuthError("");setAuthMessage("");setPassword("");};
 
+
+  // Voice call helpers are isolated from the existing Messenger message flow.
+  const sendVoiceSignal=useCallback(async(targetId,signal)=>{
+    if(!targetId)return;
+    const channel=supabase.channel(`synmeet-voice-${targetId}`);
+    await new Promise(resolve=>{
+      let finished=false;
+      const finish=()=>{if(finished)return;finished=true;supabase.removeChannel(channel);resolve();};
+      channel.subscribe(async status=>{
+        if(status==="SUBSCRIBED"){
+          try{await channel.send({type:"broadcast",event:"signal",payload:{...signal,from:user?.id}});}catch(e){console.error("Voice signal failed",e);}
+          finish();
+        }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){finish();}
+      });
+    });
+  },[user?.id]);
+
+  const cleanupVoiceCall=useCallback(()=>{
+    voiceSignalReadyRef.current=false;
+    voicePendingCandidatesRef.current=[];
+    voiceLocalCandidatesRef.current=[];
+    if(voicePcRef.current){voicePcRef.current.ontrack=null;voicePcRef.current.onicecandidate=null;voicePcRef.current.close();voicePcRef.current=null;}
+    if(voiceLocalStreamRef.current){voiceLocalStreamRef.current.getTracks().forEach(track=>track.stop());voiceLocalStreamRef.current=null;}
+    if(voiceRemoteAudioRef.current)voiceRemoteAudioRef.current.srcObject=null;
+    if(voiceRingtoneRef.current.timer)window.clearInterval(voiceRingtoneRef.current.timer);
+    voiceRingtoneRef.current.timer=null;
+    if(voiceRingtoneRef.current.context){voiceRingtoneRef.current.context.close().catch(()=>{});voiceRingtoneRef.current.context=null;}
+    voiceCallRef.current=null;
+    setVoiceCall(null);setVoiceMuted(false);setVoiceElapsed(0);
+  },[]);
+
+  const flushVoiceCandidates=useCallback(async()=>{
+    const pc=voicePcRef.current,call=voiceCallRef.current;
+    if(!pc||!call?.peerId||!voiceSignalReadyRef.current)return;
+    const queued=voiceLocalCandidatesRef.current.splice(0);
+    for(const candidate of queued)await sendVoiceSignal(call.peerId,{type:"candidate",callId:call.id,candidate});
+  },[sendVoiceSignal]);
+
+  const createVoicePeer=useCallback((peerId,callId)=>{
+    const pc=new RTCPeerConnection({iceServers:[
+      {urls:"stun:stun.l.google.com:19302"},
+      {urls:"stun:stun1.l.google.com:19302"}
+    ]});
+    voicePcRef.current=pc;
+    voiceLocalStreamRef.current?.getTracks().forEach(track=>pc.addTrack(track,voiceLocalStreamRef.current));
+    pc.ontrack=event=>{
+      const stream=event.streams?.[0];
+      if(voiceRemoteAudioRef.current&&stream){voiceRemoteAudioRef.current.srcObject=stream;voiceRemoteAudioRef.current.play().catch(()=>{});}
+    };
+    pc.onicecandidate=event=>{
+      if(!event.candidate)return;
+      if(voiceSignalReadyRef.current)sendVoiceSignal(peerId,{type:"candidate",callId,candidate:event.candidate.toJSON()});
+      else voiceLocalCandidatesRef.current.push(event.candidate.toJSON());
+    };
+    pc.onconnectionstatechange=()=>{
+      if(pc.connectionState==="connected"){const active=voiceCallRef.current;if(active?.id===callId){const connectedAt=active.connectedAt||Date.now();saveVoiceCallLog({id:active.id,peerId:active.peerId,peerName:active.peerName,peerAvatar:active.peerAvatar,direction:active.role,status:"connected",startedAt:active.startedAt,connectedAt});updateVoiceCallMessage(active.callLogMessageId,{status:"connected",connectedAt});}setVoiceCall(prev=>prev?.id===callId?{...prev,status:"connected",connectedAt:prev.connectedAt||Date.now()}:prev);}
+      if(pc.connectionState==="failed")setError("Voice connection failed. Please try again or check your network.");
+    };
+    return pc;
+  },[sendVoiceSignal,setError]);
+
+  const acceptVoiceCall=async()=>{
+    const call=voiceCallRef.current;
+    if(!call||call.role!=="incoming"||!call.offer)return;
+    try{
+      if(!navigator.mediaDevices?.getUserMedia)throw new Error("This browser does not support microphone access. Open SynMeet over HTTPS or localhost.");
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+      voiceLocalStreamRef.current=stream;
+      const pc=createVoicePeer(call.peerId,call.id);
+      await pc.setRemoteDescription(new RTCSessionDescription(call.offer));
+      for(const candidate of voicePendingCandidatesRef.current.splice(0)){try{await pc.addIceCandidate(new RTCIceCandidate(candidate));}catch{}}
+      const answer=await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      voiceCallRef.current={...call,status:"connecting"};
+      setVoiceCall(prev=>prev?.id===call.id?{...prev,status:"connecting"}:prev);
+      await sendVoiceSignal(call.peerId,{type:"answer",callId:call.id,answer:pc.localDescription.toJSON()});
+      voiceSignalReadyRef.current=true;
+      await flushVoiceCandidates();
+    }catch(err){cleanupVoiceCall();setError(err?.message||"Could not answer the voice call.");}
+  };
+
+  const createVoiceCallMessage=async({callId,peerId,peerName,startedAt})=>{
+    if(!activeConversation||!user?.id)return null;
+    const payload={callId,peerId,peerName,callerId:user.id,callerName:profile?.full_name||displayName||"SynMeet member",callerAvatar:profile?.avatar_url||null,status:"calling",startedAt};
+    const {data,error:e}=await supabase.from("messages").insert({conversation_id:activeConversation,sender_id:user.id,content:`[[synmeet-voice-call]]${JSON.stringify(payload)}`}).select("id").single();
+    if(e){console.error("Could not save voice call in chat",e);return null;}
+    await loadMessages(activeConversation);return data?.id||null;
+  };
+  const updateVoiceCallMessage=async(messageId,patch)=>{
+    if(!messageId||!user?.id)return;
+    const {data,error:e}=await supabase.from("messages").select("content,conversation_id").eq("id",messageId).maybeSingle();
+    if(e||!data?.content?.startsWith("[[synmeet-voice-call]]"))return;
+    try{const old=JSON.parse(data.content.slice("[[synmeet-voice-call]]".length));const {error:ue}=await supabase.from("messages").update({content:`[[synmeet-voice-call]]${JSON.stringify({...old,...patch})}`}).eq("id",messageId);if(ue)console.error("Could not update voice call record",ue);if(activeConversation===data.conversation_id)await loadMessages(data.conversation_id);}catch(err){console.error("Invalid voice call record",err);}
+  };
+
+  const startVoiceCall=async(conversationId=activeConversation)=>{
+    const chat=conversations.find(c=>c.id===conversationId);
+    if(!user||!chat||chat.is_group)return;
+    const peerId=chat.member_ids?.find(id=>id!==user.id);
+    if(!peerId)return;
+    if(blockedUsers.some(x=>x.blocked_id===peerId)||blockedByUsers.includes(peerId)){setError("Voice calling is unavailable for this account.");return;}
+    if(voiceCallRef.current){setError("You already have an active voice call.");return;}
+    try{
+      if(!navigator.mediaDevices?.getUserMedia)throw new Error("Microphone access requires HTTPS or localhost in your browser.");
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+      voiceLocalStreamRef.current=stream;
+      const callId=window.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const peerName=chat.other_profile?.full_name||chat.title||"SynMeet member";
+      const peerAvatar=chat.other_profile?.avatar_url||null;
+      const peerOnline=onlineUserIds.has(peerId);
+      const startedAt=Date.now();
+      const callLogMessageId=await createVoiceCallMessage({callId,peerId,peerName,startedAt});
+      const call={id:callId,role:"outgoing",status:peerOnline?"ringing":"calling",peerId,peerName,peerAvatar,peerUserId:peerId,startedAt,callLogMessageId};
+      voiceCallRef.current=call;setVoiceCall(call);saveVoiceCallLog({id:call.id,peerId:call.peerId,peerName:call.peerName,peerAvatar:call.peerAvatar,direction:"outgoing",status:"calling",startedAt:call.startedAt});
+      const pc=createVoicePeer(peerId,callId);
+      const offer=await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await sendVoiceSignal(peerId,{type:"invite",callId,callLogMessageId,callerName:profile?.full_name||user.email||"SynMeet member",callerAvatar:profile?.avatar_url||null,offer:pc.localDescription.toJSON()});
+      voiceSignalReadyRef.current=true;
+      await flushVoiceCandidates();
+    }catch(err){cleanupVoiceCall();setError(err?.message||"Could not start the voice call.");}
+  };
+
+  const declineVoiceCall=async()=>{
+    const call=voiceCallRef.current;if(!call)return;
+    await sendVoiceSignal(call.peerId,{type:"decline",callId:call.id});
+    saveVoiceCallLog({id:call.id,peerId:call.peerId,peerName:call.peerName,peerAvatar:call.peerAvatar,direction:call.role,status:"declined",startedAt:call.startedAt,endedAt:Date.now()});
+    await updateVoiceCallMessage(call.callLogMessageId,{status:"declined",endedAt:Date.now()});
+    cleanupVoiceCall();
+  };
+  const endVoiceCall=async()=>{
+    const call=voiceCallRef.current;
+    if(call){await sendVoiceSignal(call.peerId,{type:"end",callId:call.id});const finalStatus=call.status==="connected"?"completed":"no_response";saveVoiceCallLog({id:call.id,peerId:call.peerId,peerName:call.peerName,peerAvatar:call.peerAvatar,direction:call.role,status:finalStatus,startedAt:call.startedAt,connectedAt:call.connectedAt,endedAt:Date.now()});await updateVoiceCallMessage(call.callLogMessageId,{status:finalStatus,connectedAt:call.connectedAt,endedAt:Date.now()});}
+    cleanupVoiceCall();
+  };
+  const toggleVoiceMute=()=>{
+    const next=!voiceMuted;
+    voiceLocalStreamRef.current?.getAudioTracks().forEach(track=>{track.enabled=!next;});
+    setVoiceMuted(next);
+  };
+
+  const handleVoiceSignal=useCallback(async signal=>{
+    if(!signal?.type||!signal.from)return;
+    if(signal.type==="invite"){
+      const allowedFriend=friends.some(f=>f.status==="accepted"&&((f.sender_id===signal.from&&f.receiver_id===user?.id)||(f.receiver_id===signal.from&&f.sender_id===user?.id)));
+      const blocked=blockedUsers.some(x=>x.blocked_id===signal.from)||blockedByUsers.includes(signal.from);
+      if(!allowedFriend||blocked){await sendVoiceSignal(signal.from,{type:"decline",callId:signal.callId});return;}
+      if(voiceCallRef.current){await sendVoiceSignal(signal.from,{type:"busy",callId:signal.callId});return;}
+      const senderProfile=friendProfiles[signal.from]||{};
+      const incomingCall={id:signal.callId,role:"incoming",status:"incoming",peerId:signal.from,peerUserId:signal.from,peerName:signal.callerName||senderProfile.full_name||"SynMeet member",peerAvatar:signal.callerAvatar||senderProfile.avatar_url||null,offer:signal.offer,startedAt:Date.now(),callLogMessageId:signal.callLogMessageId||null};
+      voiceCallRef.current=incomingCall;setVoiceCall(incomingCall);saveVoiceCallLog({id:incomingCall.id,peerId:incomingCall.peerId,peerName:incomingCall.peerName,peerAvatar:incomingCall.peerAvatar,direction:"incoming",status:"incoming",startedAt:incomingCall.startedAt});
+      return;
+    }
+    const current=voiceCallRef.current;
+    if(!current||current.id!==signal.callId||current.peerId!==signal.from)return;
+    if(signal.type==="answer"&&voicePcRef.current){
+      try{
+        await voicePcRef.current.setRemoteDescription(new RTCSessionDescription(signal.answer));
+        for(const candidate of voicePendingCandidatesRef.current.splice(0)){try{await voicePcRef.current.addIceCandidate(new RTCIceCandidate(candidate));}catch{}}
+        setVoiceCall(prev=>prev?.id===signal.callId?{...prev,status:"connecting"}:prev);
+      }catch(err){setError("Could not establish the voice call: "+(err?.message||"unknown error"));cleanupVoiceCall();}
+    }else if(signal.type==="candidate"){
+      if(voicePcRef.current?.remoteDescription){try{await voicePcRef.current.addIceCandidate(new RTCIceCandidate(signal.candidate));}catch{}}
+      else voicePendingCandidatesRef.current.push(signal.candidate);
+    }else if(signal.type==="decline"||signal.type==="end"){
+      const finalStatus=signal.type==="decline"?"no_response":(current.status==="connected"?"completed":"no_response");
+      saveVoiceCallLog({id:current.id,peerId:current.peerId,peerName:current.peerName,peerAvatar:current.peerAvatar,direction:current.role,status:finalStatus,startedAt:current.startedAt,connectedAt:current.connectedAt,endedAt:Date.now()});
+      await updateVoiceCallMessage(current.callLogMessageId,{status:finalStatus,connectedAt:current.connectedAt,endedAt:Date.now()});
+      cleanupVoiceCall();
+      if(signal.type==="decline")setPublishToast("Voice call declined.");
+    }else if(signal.type==="busy"){
+      saveVoiceCallLog({id:current.id,peerId:current.peerId,peerName:current.peerName,peerAvatar:current.peerAvatar,direction:current.role,status:"busy",startedAt:current.startedAt,endedAt:Date.now()});
+      cleanupVoiceCall();setError("This person is busy on another call.");
+    }
+  },[cleanupVoiceCall,sendVoiceSignal,friends,user?.id,blockedUsers,blockedByUsers,friendProfiles]);
+
+  // Update the callback each render, but subscribe only when the signed-in user changes.
+  // Previously the callback changed whenever friends/block state refreshed; the effect
+  // then cleaned up the active WebRTC call, which made the call page disappear instantly.
+  voiceSignalHandlerRef.current=handleVoiceSignal;
+  useEffect(()=>{
+    if(!user?.id)return;
+    const channel=supabase.channel(`synmeet-voice-${user.id}`,{config:{broadcast:{self:false}}})
+      .on("broadcast",{event:"signal"},({payload})=>{voiceSignalHandlerRef.current?.(payload);})
+      .subscribe();
+    voiceSignalChannelRef.current=channel;
+    return()=>{
+      supabase.removeChannel(channel);
+      voiceSignalChannelRef.current=null;
+      cleanupVoiceCall();
+    };
+  },[user?.id,cleanupVoiceCall]);
+
+  // Play a repeating ringtone for incoming calls and a softer ringback for the caller.
+  // Browsers may block incoming autoplay until the recipient has interacted with the site.
+  useEffect(()=>{
+    const shouldRing=voiceCall&&(voiceCall.status==="incoming"||voiceCall.status==="ringing"||voiceCall.status==="calling");
+    if(!shouldRing)return;
+    let context;
+    try{
+      const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+      if(!AudioContextClass)return;
+      context=new AudioContextClass();
+      voiceRingtoneRef.current.context=context;
+      const incoming=voiceCall.status==="incoming";
+      const playTone=()=>{
+        if(context.state==="closed")return;
+        const now=context.currentTime;
+        const frequencies=incoming?[660,880]:[480,620];
+        frequencies.forEach((frequency,index)=>{
+          const oscillator=context.createOscillator();
+          const gain=context.createGain();
+          oscillator.type="sine";
+          oscillator.frequency.setValueAtTime(frequency,now);
+          gain.gain.setValueAtTime(0.0001,now);
+          gain.gain.exponentialRampToValueAtTime(0.10,now+0.035);
+          gain.gain.setValueAtTime(0.10,now+0.22);
+          gain.gain.exponentialRampToValueAtTime(0.0001,now+0.34);
+          oscillator.connect(gain);gain.connect(context.destination);
+          oscillator.start(now+(index*0.16));oscillator.stop(now+0.38+(index*0.16));
+        });
+      };
+      context.resume().then(playTone).catch(()=>{});
+      voiceRingtoneRef.current.timer=window.setInterval(playTone,incoming?1250:1900);
+    }catch{}
+    return()=>{
+      if(voiceRingtoneRef.current.timer)window.clearInterval(voiceRingtoneRef.current.timer);
+      voiceRingtoneRef.current.timer=null;
+      if(context&&context.state!=="closed")context.close().catch(()=>{});
+      if(voiceRingtoneRef.current.context===context)voiceRingtoneRef.current.context=null;
+    };
+  },[voiceCall?.id,voiceCall?.status]);
+
+  useEffect(()=>{
+    if(voiceCall?.status!=="connected"){setVoiceElapsed(0);return;}
+    const update=()=>setVoiceElapsed(Math.max(0,Math.floor((Date.now()-(voiceCall.connectedAt||Date.now()))/1000)));
+    update();const timer=window.setInterval(update,1000);return()=>window.clearInterval(timer);
+  },[voiceCall?.id,voiceCall?.status,voiceCall?.connectedAt]);
+
+  const voiceTimeLabel=`${String(Math.floor(voiceElapsed/60)).padStart(2,"0")}:${String(voiceElapsed%60).padStart(2,"0")}`;
+
   const filteredPosts=useMemo(()=>posts.filter(p=>`${p.content||""} ${p.author?.full_name||""} ${p.author?.username||""}`.toLowerCase().includes(search.toLowerCase())),[posts,search]);
   const visibleFeedReels=useMemo(()=>reels.filter(r=>!blockedUsers.some(b=>b.blocked_id===r.user_id)&&!blockedByUsers.includes(r.user_id)),[reels,blockedUsers,blockedByUsers]);
   // Home contains regular posts and uploaded videos only. Reels stay in the Reels tab.
@@ -946,7 +1316,7 @@ export default function App() {
   const relationshipFor=id=>friends.find(f=>(f.sender_id===id&&f.receiver_id===user?.id)||(f.receiver_id===id&&f.sender_id===user?.id))||incoming.find(f=>f.sender_id===id)||outgoing.find(f=>f.receiver_id===id);
   const userMembership=id=>groupMembers.find(m=>m.group_id===id);
 
-  const postCardContext={user,viewedPostsRef,setError,setPostStats,reactions,comments,react,openUserProfile,postStats,editPost,deletePost,savePost,sharePost,addPostToStory,savedIds,comment,editComment,deleteComment};
+  const postCardContext={user,viewedPostsRef,setError,setPostStats,reactions,comments,react,openUserProfile,openPostVideo,postStats,editPost,deletePost,savePost,sharePost,addPostToStory,savedIds,comment,editComment,deleteComment};
 
   const renderFeed=()=> <><div className="stories-strip"><button className="story-create" onClick={()=>user?setStoryComposerOpen(true):openAuth("login")}><span className="story-create-media"><Plus/></span><b>Create story</b></button>{Object.values(stories.filter(s=>(!s.expires_at||new Date(s.expires_at)>new Date())&&!blockedUsers.some(b=>b.blocked_id===s.user_id)&&!blockedByUsers.includes(s.user_id)).reduce((groups,s)=>{(groups[s.user_id]??=[]).push(s);return groups;},{})).map(group=>{const s=group[0],i=stories.findIndex(x=>x.id===s.id),owner=s.user_id===user?.id?profile:(s.author||{});return <button className="story-chip story-group-chip" key={s.user_id} onClick={()=>openStory(i)}>{s.media_type==="text"?<strong className={`story-text-thumb bg-${s.text_background||"plain"}`}>{(s.text_content||"").slice(0,34)}</strong>:s.media_type==="video"?<video src={s.media_url} muted playsInline preload="metadata"/>:<img src={s.media_url||""} alt="" onError={e=>retryStoryImage(s,e)}/>}<span className="story-owner-avatar"><Avatar size={38} src={owner?.avatar_url} name={owner?.full_name}/>{onlineUserIds.has(s.user_id)&&<i className="online-dot"/>}</span><span className="story-group-name">{owner?.full_name|| (s.user_id===user?.id?"Your story":"Story")}</span></button>;})}</div>
     <div className="composer composer-launcher"><div className="composer-row"><Avatar src={profile?.avatar_url} name={displayName} verified={profile?.is_verified}/><button type="button" className="composer-prompt" onClick={()=>user?setComposerOpen(true):openAuth("login")}>{user?`What's on your mind, ${displayName.split(" ")[0]}?`:"Sign in to share a post"}</button></div><div className="composer-launch-actions"><button type="button" onClick={()=>user?setComposerOpen(true):openAuth("login")}><ImageIcon size={18}/> Photo</button><button type="button" onClick={()=>user?videoInput.current?.click():openAuth("login")}><Video size={18}/> Video</button><button type="button" onClick={openReelComposer}><Play size={18}/> Reel</button></div></div>
@@ -1007,10 +1377,10 @@ export default function App() {
       {reels.filter(r=>savedReelIds.includes(r.id)).map(r=><div className="post-card saved-reel-card" key={`saved-reel-${r.id}`}><div className="post-head"><Avatar src={r.author?.avatar_url} name={r.author?.full_name}/><div className="post-author"><strong>{r.author?.full_name||"SynMeet member"}</strong><span>Saved Reel</span></div></div><video src={r.video_url} controls playsInline style={{width:"100%",maxHeight:560,background:"#000",borderRadius:10}}/><div className="post-actions"><button onClick={()=>openReel(r.id)}><Play size={17}/> Open Reel</button><button className="active" onClick={()=>saveReel(r.id)}><Bookmark size={17}/> Saved</button></div></div>)}
       </div>{!savedIds.length&&!savedReelIds.length&&<div className="empty-state"><Bookmark/><h3>No saved posts or Reels yet</h3></div>}</>}
       {page==="Notifications"&&<><div className="page-heading notification-heading"><h1>Notifications</h1><div className="notification-tools">{unread>0&&<button className="read-all-button" onClick={markAllRead}>Read all</button>}{notifications.length>0&&!notificationDeleteMode&&<button className="notification-delete-toggle" onClick={()=>{setNotificationDeleteMode(true);setSelectedNotificationIds([]);}}>Delete</button>}{notificationDeleteMode&&<><button className="read-all-button" onClick={()=>setSelectedNotificationIds(selectedNotificationIds.length===notifications.length?[]:notifications.map(n=>n.id))}>{selectedNotificationIds.length===notifications.length?"Deselect all":"Select all"}</button><button className="notification-delete-toggle" disabled={!selectedNotificationIds.length||deletingNotifications} onClick={deleteSelectedNotifications}>{deletingNotifications?"Deleting…":`Delete selected (${selectedNotificationIds.length})`}</button><button className="secondary" onClick={()=>{setNotificationDeleteMode(false);setSelectedNotificationIds([]);}}>Cancel</button></>}</div></div><div className="notification-list">{notifications.map(n=><div className={`notification-item ${!n.is_read?"unread":""}`} key={n.id}>{notificationDeleteMode&&<input className="notification-select" type="checkbox" aria-label="Select notification" checked={selectedNotificationIds.includes(n.id)} onChange={()=>toggleNotificationSelection(n.id)}/>}<button className="notification-open" onClick={()=>openNotification(n)}><span className="notification-symbol"><Bell/></span><span><strong>{n.message}</strong><small>{fmt(n.created_at)}</small></span>{!n.is_read&&<i>New</i>}</button></div>)}</div>{!notifications.length&&<div className="empty-state">No notifications yet.</div>}</>}
-      {page==="Messages"&&<><div className="page-heading messenger-page-heading"><h1>{privateUnlocked?"Private chat":"Messenger"}</h1><div className="messenger-head-actions">{privateUnlocked&&<button className="secondary" onClick={()=>{setPrivateUnlocked(false);setActiveConversation(null);loadConversations();go("Messages");}}>Back</button>}<button className="messenger-more-button" onClick={()=>setMessengerMenu(v=>!v)}>•••</button>{messengerMenu&&<div className="messenger-more-menu"><button onClick={()=>{setGroupCreateOpen(true);setMessengerMenu(false);}}>Create group</button><button onClick={()=>{setPrivateUnlocked(true);setActiveConversation(null);setMessages([]);setMessengerMenu(false);go("Messages");loadConversations();}}>Private chat</button></div>}</div></div><div className={`messenger-layout ${activeConversation?"chat-is-open":"chat-list-open"}`}><aside className="conversation-list"><div className="messenger-chat-search"><Search size={17}/><input type="text" value={messengerSearch} onChange={e=>setMessengerSearch(e.target.value)} placeholder={privateUnlocked?"Search private chats…":"Search chats or people…"} aria-label="Search chats or people"/>{messengerSearch&&<button type="button" onClick={()=>setMessengerSearch("")} aria-label="Clear search">×</button>}</div>{privateUnlocked&&<div className="private-chat-list-head"><b>Private chat</b><button className="primary" onClick={()=>{setPrivateSelected([]);setPrivateSelectOpen(true);}}>+</button></div>}{!privateUnlocked&&<div className="messenger-thoughts"><b>Thoughts</b><div className="messenger-thought-row"><button className="messenger-thought-person" onClick={()=>go("Thought")}><span className="thought-avatar-wrap"><Avatar size={48} src={profile?.avatar_url} name={displayName}/><ThoughtBubble id={user.id} own compact/></span><small>Your thought</small></button>{myFriends.map(f=>{const fid=f.sender_id===user?.id?f.receiver_id:f.sender_id;const fp=friendProfiles[fid]||{};return <button className="messenger-thought-person" key={`thought-${fid}`} onClick={()=>openUserProfile(fid)}><span className="thought-avatar-wrap"><span className="avatar-online-wrap messenger-thought-avatar"><Avatar size={48} src={fp.avatar_url} name={fp.full_name}/>{onlineUserIds.has(fid)&&<i className="online-dot"/>}</span>{thoughtFor(fid)?.thought_text&&<span className="friend-thought-bubble" style={{background:thoughtFor(fid)?.background_color||"#fff",color:thoughtTextColor(thoughtFor(fid)?.background_color)}}>{thoughtFor(fid).thought_text}</span>}</span><small>{(fp.full_name||"Friend").split(" ")[0]}</small></button>;})}</div></div>}{conversations.filter(c=>{const q=messengerSearch.trim().toLocaleLowerCase();if(!q)return true;const otherId=c.member_ids?.find(id=>id!==user?.id)||"";return [c.title,c.other_profile?.full_name,c.other_profile?.username,otherId].some(value=>String(value||"").toLocaleLowerCase().includes(q));}).map(c=><div className={`conversation-item ${activeConversation===c.id?"selected":""}`} key={c.id} onContextMenu={e=>{if(privateUnlocked){e.preventDefault();openPrivateAction(c,false);}}} onTouchStart={()=>{if(privateUnlocked)startPrivateLongPress(c);}} onTouchMove={cancelPrivateLongPress} onTouchEnd={cancelPrivateLongPress} onTouchCancel={cancelPrivateLongPress}><button className="conversation-open" onClick={()=>{cancelPrivateLongPress();if(suppressPrivateOpen.current){suppressPrivateOpen.current=false;return;}setActiveConversation(c.id);loadMessages(c.id);}}><span className="avatar-online-wrap"><Avatar name={c.is_group?(c.title||"Group"):(blockedUsers.some(x=>x.blocked_id===c.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(c.member_ids?.find(id=>id!==user?.id))?"SynMeet user":(c.title||c.other_profile?.full_name))} src={c.is_group?c.group_avatar_url:(blockedUsers.some(x=>x.blocked_id===c.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(c.member_ids?.find(id=>id!==user?.id))?null:c.other_profile?.avatar_url)}/>{onlineUserIds.has(c.member_ids?.find(id=>id!==user?.id))&&<i className="online-dot"/>}</span><span className="conversation-identity"><b>{!c.is_group&&(blockedUsers.some(x=>x.blocked_id===c.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(c.member_ids?.find(id=>id!==user?.id)))?"SynMeet user":(c.title||c.other_profile?.full_name||"Conversation")}</b><small>{!c.is_group&&(blockedUsers.some(x=>x.blocked_id===c.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(c.member_ids?.find(id=>id!==user?.id)))?"SynMeet user":`@${c.other_profile?.username||c.member_ids?.find(id=>id!==user?.id)?.slice(0,8)||"member"}`}{mutedConversationIds.includes(c.id)?" · Muted":""}</small>{c.latest_message_preview&&<small className="conversation-last-message">{c.latest_message_sender===user?.id?"You: ":""}{c.latest_message_preview.startsWith("[[synmeet-image]]")?"📷 Photo":c.latest_message_preview.startsWith("[[synmeet-video]]")?"🎥 Video":c.latest_message_preview.slice(0,75)}</small>}{(c.unread_count||0)>0&&<em className="chat-unread-label">{c.unread_count>4?"4+ new messages":String(c.unread_count)}</em>}</span></button><button className="chat-delete" title={privateUnlocked?"Private chat options":"Chat options"} onClick={()=>privateUnlocked?openPrivateAction(c):setChatAction(chatAction?.id===c.id?null:c)}>{privateUnlocked?"•••":<MoreHorizontal size={19}/>}</button>{!privateUnlocked&&chatAction?.id===c.id&&<div className="chat-action-menu"><button onClick={()=>{setChatAction(null);hideConversation(c.id);}}>Delete chat</button>{!c.is_group&&<button onClick={()=>{setChatAction(null);const other=c.member_ids?.find(id=>id!==user?.id);blockedUsers.some(x=>x.blocked_id===other)?unblock(other):block(other);}}>{blockedUsers.some(x=>x.blocked_id===c.member_ids?.find(id=>id!==user?.id))?"Unblock":"Block"}</button>}<button onClick={()=>toggleChatMute(c.id)}>{mutedConversationIds.includes(c.id)?"Unmute":"Mute"}</button></div>}</div>)}{!conversations.filter(c=>{const q=messengerSearch.trim().toLocaleLowerCase();if(!q)return true;const otherId=c.member_ids?.find(id=>id!==user?.id)||"";return [c.title,c.other_profile?.full_name,c.other_profile?.username,otherId].some(value=>String(value||"").toLocaleLowerCase().includes(q));}).length&&(privateUnlocked?<div className="private-chat-empty"><button type="button" className="private-chat-plus" onClick={()=>{setPrivateSelected([]);setPrivateSelectOpen(true);}}>＋</button><b>No private chats yet</b><small>{messengerSearch?"No matching private chats.":"Tap + to add a friend."}</small></div>:<p className="muted">{messengerSearch?"No chats or profiles match your search.":"Start a chat from a person's profile or search results."}</p>)}</aside><section className="chat-panel">{activeConversation?<><header className="chat-conversation-head"><button type="button" className="chat-back-button" onClick={()=>{setActiveConversation(null);setMessages([]);setShowMessageEmoji(false);}}><ChevronDown size={18}/> Back</button><button className="chat-title-button" onClick={()=>{if(conversations.find(c=>c.id===activeConversation)?.is_group)setGroupDetailsOpen(true);}}><Avatar size={36} src={conversations.find(c=>c.id===activeConversation)?.is_group?conversations.find(c=>c.id===activeConversation)?.group_avatar_url:(blockedUsers.some(x=>x.blocked_id===conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))?null:conversations.find(c=>c.id===activeConversation)?.other_profile?.avatar_url)} name={blockedUsers.some(x=>x.blocked_id===conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))?"SynMeet user":(conversations.find(c=>c.id===activeConversation)?.title||conversations.find(c=>c.id===activeConversation)?.other_profile?.full_name)}/></button><div><button className="chat-title-text" onClick={()=>{if(conversations.find(c=>c.id===activeConversation)?.is_group)setGroupDetailsOpen(true);}}><b>{!conversations.find(c=>c.id===activeConversation)?.is_group&&(blockedUsers.some(x=>x.blocked_id===conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id)))?"SynMeet user":(conversations.find(c=>c.id===activeConversation)?.title||conversations.find(c=>c.id===activeConversation)?.other_profile?.full_name||"Conversation")}</b></button><small>{conversations.find(c=>c.id===activeConversation)?.is_group?"Group conversation":(blockedUsers.some(x=>x.blocked_id===conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))?"SynMeet user":`ID: ${conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id)||"member"}`)}</small></div><span className={`chat-active-dot ${onlineUserIds.has(conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))?"online":""}`}/></header><div ref={chatMessagesRef} className={`chat-messages chat-theme-${currentChatTheme.type||"default"}`} style={{...(currentChatTheme.type==="image"&&currentChatTheme.image?{backgroundImage:`linear-gradient(#ffffffb8,#ffffffb8),url(${currentChatTheme.image})`,backgroundSize:"cover",backgroundPosition:"center"}:currentChatTheme.background?{background:currentChatTheme.background}:{}),...(currentChatTheme.bubble?{"--chat-bubble-custom":currentChatTheme.bubble}:{})}}>{messages.filter(m=>!(m.deleted_for||[]).includes(user?.id)).map(m=>{const isDeleted=!!m.deleted_at;const isPhoto=!isDeleted&&m.content?.startsWith("[[synmeet-image]]");const isVideo=!isDeleted&&m.content?.startsWith("[[synmeet-video]]");const photoUrl=isPhoto?m.content.slice("[[synmeet-image]]".length):"";const videoUrl=isVideo?m.content.slice("[[synmeet-video]]".length):"";const isShared=!isDeleted&&m.content?.startsWith("[[synmeet-share:");return <div key={m.id} className={`chat-bubble ${m.sender_id===user?.id?"mine":""}`} onContextMenu={e=>{if(!isDeleted){e.preventDefault();setMessageAction(m);}}} onTouchStart={e=>{if(!isDeleted){const id=window.setTimeout(()=>setMessageAction(m),550);e.currentTarget.dataset.longPress=String(id);}}} onTouchEnd={e=>{const id=e.currentTarget.dataset.longPress;if(id)window.clearTimeout(Number(id));}}>{isDeleted?<i>This message was deleted.</i>:isPhoto?<button type="button" className="chat-media-preview" onClick={()=>setMediaViewer({type:"image",url:photoUrl})}><img className="chat-message-photo" src={photoUrl} alt="Photo message" loading="lazy"/></button>:isVideo?<button type="button" className="chat-media-preview" onClick={()=>setMediaViewer({type:"video",url:videoUrl})}><video className="chat-message-video" src={videoUrl} muted playsInline preload="metadata"/><span>▶ Open video</span></button>:isShared?<button type="button" className="chat-shared-content" onClick={()=>openSharedMessage(m.content)}>{m.content.includes(":reel:")?"▶ Reel shared with you":"▣ Post shared with you"}<small>Tap to view</small></button>:m.content?.startsWith("Shared a post with you: ")||m.content?.startsWith("Shared a Reel with you: ")?<button type="button" className="chat-shared-content" onClick={()=>{const url=m.content.split(": ").slice(1).join(": ");window.open(url,"_blank","noopener,noreferrer");}}>{m.content.split(": ")[0]}<small>Open shared link</small></button>:m.content}<small>{fmt(m.created_at)}{m.sender_id===user?.id&&<span className={`message-seen-tick ${m.seen_by_recipient?"seen":""}`} aria-label={m.seen_by_recipient?"Seen":"Sent"} title={m.seen_by_recipient?"Seen":"Sent"}>{m.seen_by_recipient?<><i>✓</i><i>✓</i></>:<i>✓</i>}</span>}</small></div>;})}</div>{friendIsTyping&&<div className="chat-typing-indicator" aria-live="polite"><span className="typing-dots"><i/><i/><i/></span><small>Typing…</small></div>}{(()=>{const chat=conversations.find(c=>c.id===activeConversation);const otherId=chat?.member_ids?.find(id=>id!==user?.id);const blockedByMe=blockedUsers.some(x=>x.blocked_id===otherId);const blockedMe=blockedByUsers.includes(otherId);return blockedByMe||blockedMe?<div className="chat-blocked-notice"><b>{blockedByMe?"You blocked this user":"You can’t message this user"}</b><span>{blockedByMe?"Tap to unblock":"This user has blocked you."}</span>{blockedByMe&&<button className="primary" onClick={()=>unblock(otherId)}>Unblock</button>}</div>:<form className="chat-compose" onSubmit={sendMessage}><button type="button" className="emoji-toggle" onClick={()=>setShowMessageEmoji(v=>!v)} aria-label="Choose emoji" title="Emoji"><Smile/></button><button type="button" className="chat-theme-toggle" onClick={()=>setChatThemeOpen(true)} aria-label="Change chat theme" title="Change chat theme">🌸</button><button type="button" className="chat-photo-toggle" onClick={()=>chatImageInput.current?.click()} aria-label="Send photo" title="Send photo"><ImageIcon/></button><input ref={chatImageInput} type="file" accept="image/*,video/*" hidden onChange={e=>{const f=e.target.files?.[0];if(f){if(f.type.startsWith("video/"))sendChatVideo(f);else sendChatPhoto(f);}e.target.value="";}}/><input value={messageText} onChange={e=>handleMessageTyping(e.target.value)} placeholder="Write a message…"/><button className="primary" disabled={!messageText.trim()}><Send size={17}/></button>{showMessageEmoji&&<div className="chat-emoji-panel"><div className="chat-emoji-heading">All emojis <span>{ALL_CHAT_EMOJIS.length.toLocaleString()} available</span></div><div className="chat-emoji-categories">{EMOJI_CATEGORIES.map(category=><section className="chat-emoji-category" key={category.name}><b>{category.name}</b><div className="chat-emoji-grid">{category.items.map((x,i)=><button type="button" key={`${category.name}-${x}-${i}`} title={x} onClick={()=>setMessageText(v=>v+x)}>{x}</button>)}</div></section>)}</div></div>}</form>;})()}</>:null}</section></div></>}
+      {page==="Messages"&&<><div className="page-heading messenger-page-heading"><h1>{privateUnlocked?"Private chat":"Messenger"}</h1><div className="messenger-head-actions">{privateUnlocked&&<button className="secondary" onClick={()=>{setPrivateUnlocked(false);setActiveConversation(null);loadConversations();go("Messages");}}>Back</button>}<button className="messenger-more-button" onClick={()=>setMessengerMenu(v=>!v)}>•••</button>{messengerMenu&&<div className="messenger-more-menu"><button onClick={()=>{setGroupCreateOpen(true);setMessengerMenu(false);}}>Create group</button><button onClick={()=>{setPrivateUnlocked(true);setActiveConversation(null);setMessages([]);setMessengerMenu(false);go("Messages");loadConversations();}}>Private chat</button></div>}</div></div><div className={`messenger-layout ${activeConversation?"chat-is-open":"chat-list-open"}`}><aside className="conversation-list"><div className="messenger-chat-search"><Search size={17}/><input type="text" value={messengerSearch} onChange={e=>setMessengerSearch(e.target.value)} placeholder={privateUnlocked?"Search private chats…":"Search chats or people…"} aria-label="Search chats or people"/>{messengerSearch&&<button type="button" onClick={()=>setMessengerSearch("")} aria-label="Clear search">×</button>}</div>{privateUnlocked&&<div className="private-chat-list-head"><b>Private chat</b><button className="primary" onClick={()=>{setPrivateSelected([]);setPrivateSelectOpen(true);}}>+</button></div>}{!privateUnlocked&&<div className="messenger-thoughts"><b>Thoughts</b><div className="messenger-thought-row"><button className="messenger-thought-person" onClick={()=>go("Thought")}><span className="thought-avatar-wrap"><Avatar size={48} src={profile?.avatar_url} name={displayName}/><ThoughtBubble id={user.id} own compact/></span><small>Your thought</small></button>{myFriends.map(f=>{const fid=f.sender_id===user?.id?f.receiver_id:f.sender_id;const fp=friendProfiles[fid]||{};return <button className="messenger-thought-person" key={`thought-${fid}`} onClick={()=>openUserProfile(fid)}><span className="thought-avatar-wrap"><span className="avatar-online-wrap messenger-thought-avatar"><Avatar size={48} src={fp.avatar_url} name={fp.full_name}/>{onlineUserIds.has(fid)&&<i className="online-dot"/>}</span>{thoughtFor(fid)?.thought_text&&<span className="friend-thought-bubble" style={{background:thoughtFor(fid)?.background_color||"#fff",color:thoughtTextColor(thoughtFor(fid)?.background_color)}}>{thoughtFor(fid).thought_text}</span>}</span><small>{(fp.full_name||"Friend").split(" ")[0]}</small></button>;})}</div></div>}{conversations.filter(c=>{const q=messengerSearch.trim().toLocaleLowerCase();if(!q)return true;const otherId=c.member_ids?.find(id=>id!==user?.id)||"";return [c.title,c.other_profile?.full_name,c.other_profile?.username,otherId].some(value=>String(value||"").toLocaleLowerCase().includes(q));}).map(c=><div className={`conversation-item ${activeConversation===c.id?"selected":""}`} key={c.id} onContextMenu={e=>{if(privateUnlocked){e.preventDefault();openPrivateAction(c,false);}}} onTouchStart={()=>{if(privateUnlocked)startPrivateLongPress(c);}} onTouchMove={cancelPrivateLongPress} onTouchEnd={cancelPrivateLongPress} onTouchCancel={cancelPrivateLongPress}><button className="conversation-open" onClick={()=>{cancelPrivateLongPress();if(suppressPrivateOpen.current){suppressPrivateOpen.current=false;return;}setActiveConversation(c.id);loadMessages(c.id);}}><span className="avatar-online-wrap"><Avatar name={c.is_group?(c.title||"Group"):(blockedUsers.some(x=>x.blocked_id===c.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(c.member_ids?.find(id=>id!==user?.id))?"SynMeet user":(c.title||c.other_profile?.full_name))} src={c.is_group?c.group_avatar_url:(blockedUsers.some(x=>x.blocked_id===c.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(c.member_ids?.find(id=>id!==user?.id))?null:c.other_profile?.avatar_url)}/>{onlineUserIds.has(c.member_ids?.find(id=>id!==user?.id))&&<i className="online-dot"/>}</span><span className="conversation-identity"><b>{!c.is_group&&(blockedUsers.some(x=>x.blocked_id===c.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(c.member_ids?.find(id=>id!==user?.id)))?"SynMeet user":(c.title||c.other_profile?.full_name||"Conversation")}</b><small>{!c.is_group&&(blockedUsers.some(x=>x.blocked_id===c.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(c.member_ids?.find(id=>id!==user?.id)))?"SynMeet user":`@${c.other_profile?.username||c.member_ids?.find(id=>id!==user?.id)?.slice(0,8)||"member"}`}{mutedConversationIds.includes(c.id)?" · Muted":""}</small>{c.latest_message_preview&&<small className="conversation-last-message">{c.latest_message_sender===user?.id?"You: ":""}{c.latest_message_preview.startsWith("[[synmeet-image]]")?"📷 Photo":c.latest_message_preview.startsWith("[[synmeet-video]]")?"🎥 Video":c.latest_message_preview.slice(0,75)}</small>}{(c.unread_count||0)>0&&<em className="chat-unread-label">{c.unread_count>4?"4+ new messages":String(c.unread_count)}</em>}</span></button><button className="chat-delete" title={privateUnlocked?"Private chat options":"Chat options"} onClick={()=>privateUnlocked?openPrivateAction(c):setChatAction(chatAction?.id===c.id?null:c)}>{privateUnlocked?"•••":<MoreHorizontal size={19}/>}</button>{!privateUnlocked&&chatAction?.id===c.id&&<div className="chat-action-menu"><button onClick={()=>{setChatAction(null);hideConversation(c.id);}}>Delete chat</button>{!c.is_group&&<button onClick={()=>{setChatAction(null);const other=c.member_ids?.find(id=>id!==user?.id);blockedUsers.some(x=>x.blocked_id===other)?unblock(other):block(other);}}>{blockedUsers.some(x=>x.blocked_id===c.member_ids?.find(id=>id!==user?.id))?"Unblock":"Block"}</button>}<button onClick={()=>toggleChatMute(c.id)}>{mutedConversationIds.includes(c.id)?"Unmute":"Mute"}</button></div>}</div>)}{!conversations.filter(c=>{const q=messengerSearch.trim().toLocaleLowerCase();if(!q)return true;const otherId=c.member_ids?.find(id=>id!==user?.id)||"";return [c.title,c.other_profile?.full_name,c.other_profile?.username,otherId].some(value=>String(value||"").toLocaleLowerCase().includes(q));}).length&&(privateUnlocked?<div className="private-chat-empty"><button type="button" className="private-chat-plus" onClick={()=>{setPrivateSelected([]);setPrivateSelectOpen(true);}}>＋</button><b>No private chats yet</b><small>{messengerSearch?"No matching private chats.":"Tap + to add a friend."}</small></div>:<p className="muted">{messengerSearch?"No chats or profiles match your search.":"Start a chat from a person's profile or search results."}</p>)}</aside><section className="chat-panel">{activeConversation?<><header className="chat-conversation-head"><button type="button" className="chat-back-button" onClick={()=>{setActiveConversation(null);setMessages([]);setShowMessageEmoji(false);}}><ChevronDown size={18}/> Back</button><button className="chat-title-button" onClick={()=>{if(conversations.find(c=>c.id===activeConversation)?.is_group)setGroupDetailsOpen(true);}}><Avatar size={36} src={conversations.find(c=>c.id===activeConversation)?.is_group?conversations.find(c=>c.id===activeConversation)?.group_avatar_url:(blockedUsers.some(x=>x.blocked_id===conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))?null:conversations.find(c=>c.id===activeConversation)?.other_profile?.avatar_url)} name={blockedUsers.some(x=>x.blocked_id===conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))?"SynMeet user":(conversations.find(c=>c.id===activeConversation)?.title||conversations.find(c=>c.id===activeConversation)?.other_profile?.full_name)}/></button><div><button className="chat-title-text" onClick={()=>{if(conversations.find(c=>c.id===activeConversation)?.is_group)setGroupDetailsOpen(true);}}><b>{!conversations.find(c=>c.id===activeConversation)?.is_group&&(blockedUsers.some(x=>x.blocked_id===conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id)))?"SynMeet user":(conversations.find(c=>c.id===activeConversation)?.title||conversations.find(c=>c.id===activeConversation)?.other_profile?.full_name||"Conversation")}</b></button><small>{conversations.find(c=>c.id===activeConversation)?.is_group?"Group conversation":(blockedUsers.some(x=>x.blocked_id===conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))?"SynMeet user":`ID: ${conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id)||"member"}`)}</small></div><>{!conversations.find(c=>c.id===activeConversation)?.is_group&&<button type="button" className="chat-call-button" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",flex:"0 0 42px",width:42,height:42,minWidth:42,minHeight:42,visibility:"visible",opacity:1,position:"relative",zIndex:5,borderRadius:999,border:"1px solid var(--border,#d1d5db)",background:"var(--card,#fff)",color:"var(--text,#1877f2)"}} onClick={()=>startVoiceCall(activeConversation)} disabled={!!voiceCall||blockedUsers.some(x=>x.blocked_id===conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))||blockedByUsers.includes(conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))} title="Start voice call" aria-label="Start voice call"><Phone size={19}/></button>}<span className={`chat-active-dot ${onlineUserIds.has(conversations.find(c=>c.id===activeConversation)?.member_ids?.find(id=>id!==user?.id))?"online":""}`}/></></header><div ref={chatMessagesRef} className={`chat-messages chat-theme-${currentChatTheme.type||"default"}`} style={{...(currentChatTheme.type==="image"&&currentChatTheme.image?{backgroundImage:`linear-gradient(#ffffffb8,#ffffffb8),url(${currentChatTheme.image})`,backgroundSize:"cover",backgroundPosition:"center"}:currentChatTheme.background?{background:currentChatTheme.background}:{}),...(currentChatTheme.bubble?{"--chat-bubble-custom":currentChatTheme.bubble}:{})}}>{messages.filter(m=>!(m.deleted_for||[]).includes(user?.id)).map(m=>{const isDeleted=!!m.deleted_at;const isPhoto=!isDeleted&&m.content?.startsWith("[[synmeet-image]]");const isVideo=!isDeleted&&m.content?.startsWith("[[synmeet-video]]");const photoUrl=isPhoto?m.content.slice("[[synmeet-image]]".length):"";const videoUrl=isVideo?m.content.slice("[[synmeet-video]]".length):"";const isShared=!isDeleted&&m.content?.startsWith("[[synmeet-share:");const isVoiceCall=!isDeleted&&m.content?.startsWith("[[synmeet-voice-call]]");let voiceRecord=null;if(isVoiceCall){try{voiceRecord=JSON.parse(m.content.slice("[[synmeet-voice-call]]".length));}catch{}}return <div key={m.id} className={`chat-bubble ${m.sender_id===user?.id?"mine":""}`} onContextMenu={e=>{if(!isDeleted){e.preventDefault();setMessageAction(m);}}} onTouchStart={e=>{if(!isDeleted){const id=window.setTimeout(()=>setMessageAction(m),550);e.currentTarget.dataset.longPress=String(id);}}} onTouchEnd={e=>{const id=e.currentTarget.dataset.longPress;if(id)window.clearTimeout(Number(id));}}>{isDeleted?<i>This message was deleted.</i>:isVoiceCall&&voiceRecord?<div className="chat-voice-call-event" style={{minWidth:210,display:"flex",flexDirection:"column",gap:7,padding:"4px 2px"}}><div style={{display:"flex",alignItems:"center",gap:9}}><span style={{width:36,height:36,borderRadius:99,display:"grid",placeItems:"center",background:"#1877f2",color:"white",flex:"0 0 36px"}}><Phone size={17}/></span><span><b style={{display:"block"}}>{m.sender_id===user?.id?"Voice Call":"Call from "}</b><small>{m.sender_id===user?.id?(voiceRecord.peerName||"SynMeet member"):(voiceRecord.callerName||"SynMeet member")} {m.sender_id!==user?.id?`· ID: ${voiceRecord.callerId||m.sender_id}`:""}</small></span></div><b style={{fontSize:13}}>{voiceRecord.status==="no_response"?"No response":voiceRecord.status==="declined"?"Call declined":voiceRecord.status==="connected"||voiceRecord.status==="completed"?"Voice call":"Calling…"}</b>{m.sender_id!==user?.id&&<button type="button" className="secondary" style={{alignSelf:"flex-start",padding:"6px 10px",fontSize:12}} onClick={()=>startVoiceCall(m.conversation_id)}>Tap to call back</button>}</div>:isPhoto?<button type="button" className="chat-media-preview" onClick={()=>setMediaViewer({type:"image",url:photoUrl})}><img className="chat-message-photo" src={photoUrl} alt="Photo message" loading="lazy"/></button>:isVideo?<button type="button" className="chat-media-preview" onClick={()=>setMediaViewer({type:"video",url:videoUrl})}><video className="chat-message-video" src={videoUrl} muted playsInline preload="metadata"/><span>▶ Open video</span></button>:isShared?<button type="button" className="chat-shared-content" onClick={()=>openSharedMessage(m.content)}>{m.content.includes(":reel:")?"▶ Reel shared with you":"▣ Post shared with you"}<small>Tap to view</small></button>:m.content?.startsWith("Shared a post with you: ")||m.content?.startsWith("Shared a Reel with you: ")?<button type="button" className="chat-shared-content" onClick={()=>{const url=m.content.split(": ").slice(1).join(": ");window.open(url,"_blank","noopener,noreferrer");}}>{m.content.split(": ")[0]}<small>Open shared link</small></button>:m.content}<small>{fmt(m.created_at)}{m.sender_id===user?.id&&<span className={`message-seen-tick ${m.seen_by_recipient?"seen":""}`} aria-label={m.seen_by_recipient?"Seen":"Sent"} title={m.seen_by_recipient?"Seen":"Sent"}>{m.seen_by_recipient?<><i>✓</i><i>✓</i></>:<i>✓</i>}</span>}</small></div>;})}</div>{friendIsTyping&&<div className="chat-typing-indicator" aria-live="polite"><span className="typing-dots"><i/><i/><i/></span><small>Typing…</small></div>}{(()=>{const chat=conversations.find(c=>c.id===activeConversation);const otherId=chat?.member_ids?.find(id=>id!==user?.id);const blockedByMe=blockedUsers.some(x=>x.blocked_id===otherId);const blockedMe=blockedByUsers.includes(otherId);return blockedByMe||blockedMe?<div className="chat-blocked-notice"><b>{blockedByMe?"You blocked this user":"You can’t message this user"}</b><span>{blockedByMe?"Tap to unblock":"This user has blocked you."}</span>{blockedByMe&&<button className="primary" onClick={()=>unblock(otherId)}>Unblock</button>}</div>:<form className="chat-compose" onSubmit={sendMessage}><button type="button" className="emoji-toggle" onClick={()=>setShowMessageEmoji(v=>!v)} aria-label="Choose emoji" title="Emoji"><Smile/></button><button type="button" className="chat-theme-toggle" onClick={()=>setChatThemeOpen(true)} aria-label="Change chat theme" title="Change chat theme">🌸</button><button type="button" className="chat-photo-toggle" onClick={()=>chatImageInput.current?.click()} aria-label="Send photo" title="Send photo"><ImageIcon/></button><input ref={chatImageInput} type="file" accept="image/*,video/*" hidden onChange={e=>{const f=e.target.files?.[0];if(f){if(f.type.startsWith("video/"))sendChatVideo(f);else sendChatPhoto(f);}e.target.value="";}}/><input value={messageText} onChange={e=>handleMessageTyping(e.target.value)} placeholder="Write a message…"/><button className="primary" disabled={!messageText.trim()}><Send size={17}/></button>{showMessageEmoji&&<div className="chat-emoji-panel"><div className="chat-emoji-heading">All emojis <span>{ALL_CHAT_EMOJIS.length.toLocaleString()} available</span></div><div className="chat-emoji-categories">{EMOJI_CATEGORIES.map(category=><section className="chat-emoji-category" key={category.name}><b>{category.name}</b><div className="chat-emoji-grid">{category.items.map((x,i)=><button type="button" key={`${category.name}-${x}-${i}`} title={x} onClick={()=>setMessageText(v=>v+x)}>{x}</button>)}</div></section>)}</div></div>}</form>;})()}</>:null}</section></div></>}
       {page==="Groups"&&<><div className="page-heading groups-page-heading"><h1>Groups</h1><button className="primary" onClick={()=>{setGroupCreateOpen(true);setGroupNameDraft("");setGroupSelected([]);setGroupAvatarFile(null);}}>＋ Create group</button></div><div className="section-card"><h3>Your group chats</h3>{conversations.filter(c=>c.is_group).map(c=><button className="person-row" key={c.id} onClick={()=>{setActiveConversation(c.id);loadMessages(c.id);go("Messages");}}><Avatar src={c.group_avatar_url} name={c.title}/><b>{c.title}</b></button>)}{!conversations.some(c=>c.is_group)&&<p className="muted">No group chats yet. Create your first group.</p>}</div></>}
       {page==="ReelComposer"&&<><div className="page-heading"><button className="secondary" onClick={()=>setPage("Reels")}><ArrowLeft size={17}/> Back</button><h1>Add Reel</h1></div><section className="section-card reel-composer-card"><div className="reel-composer-head"><h2>Add Reel</h2><button type="button" className="secondary" onClick={()=>reelInput.current?.click()}><Plus size={17}/> Choose video</button></div>{reelPreviewUrl?<video className="reel-composer-preview" src={reelPreviewUrl} controls playsInline/>:<button type="button" className="reel-composer-picker" onClick={()=>reelInput.current?.click()}><Video size={38}/><strong>Select a video to add as Reel</strong><span>MP4, WEBM or MOV</span></button>}<div className="reel-caption-controls"><label>Add Caption<textarea value={reelCaption} onChange={e=>setReelCaption(e.target.value)} maxLength={2200} rows={3} placeholder="Write a caption for your Reel…"/></label><label>Font<select value={reelCaptionFont} onChange={e=>setReelCaptionFont(e.target.value)}><option value="default">Default</option><option value="serif">Serif</option><option value="rounded">Rounded</option><option value="mono">Mono</option></select></label></div>{reelCaption&&<div className={`post-text post-font-${reelCaptionFont} reel-caption-preview`}>{reelCaption}</div>}<div className="reel-composer-actions"><button type="button" className="secondary" onClick={()=>{setReelFile(null);setReelCaption("");setPage("Reels");}}>Cancel</button><button type="button" className="primary" disabled={!reelFile||reelPublishing} onClick={addReel}>{reelPublishing?"Publishing…":"Publish Reel"}</button></div></section></>}
-      {page==="Reels"&&<><div className="page-heading"><h1>Reels</h1><button className="primary" onClick={openReelComposer}><Plus/> Add Reel</button></div><div className="reels-feed" ref={reelsFeedRef} onScroll={e=>{const el=e.currentTarget;if(!reelFeedLoadLock.current&&el.scrollTop+el.clientHeight>=el.scrollHeight-180&&el.scrollHeight>el.clientHeight){reelFeedLoadLock.current=true;setReelRounds(v=>v+1);window.setTimeout(()=>{reelFeedLoadLock.current=false;},700);}}}>{Array.from({length:reelRounds+1},(_,round)=>visibleFeedReels.map((r,index)=><div key={`${r.id}-${round}-${index}`} data-reel-id={r.id}><ReelScreen reel={r} userId={user?.id} onOpenProfile={openUserProfile} onError={setError} onDelete={deleteReel} onShare={openShare} onNotify={notify} actorName={displayName} saved={savedReelIds.includes(r.id)} onSave={saveReel} onAddToStory={addPostToStory}/></div>)).flat()}{!visibleFeedReels.length&&<div className="empty-state">No reels yet. Create the first one.</div>}</div></>}
+      {page==="Reels"&&<><div className="page-heading"><h1>Reels</h1><button className="primary" onClick={openReelComposer}><Plus/> Add Reel</button></div><div className="reels-feed" ref={reelsFeedRef} style={{width:"100%",maxWidth:"100%",minWidth:0,overflowY:"auto",overscrollBehaviorY:"contain"}} onScroll={e=>{const el=e.currentTarget;if(!reelFeedLoadLock.current&&el.scrollTop+el.clientHeight>=el.scrollHeight-180&&el.scrollHeight>el.clientHeight){reelFeedLoadLock.current=true;setReelRounds(v=>v+1);window.setTimeout(()=>{reelFeedLoadLock.current=false;},700);}}}>{selectedPostVideo&&<div className="reels-feed-item" key={`post-video-${selectedPostVideo.id}`} style={{width:"100%",maxWidth:"100%",minWidth:0}}><PostVideoReelScreen post={selectedPostVideo} context={{user,profile,reactions,react,comment,sharePost,addPostToStory,savePost,savedIds,deletePost,openUserProfile,setError}}/></div>}{Array.from({length:reelRounds+1},(_,round)=>visibleFeedReels.map((r,index)=><div className="reels-feed-item" key={`${r.id}-${round}-${index}`} data-reel-id={r.id} style={{width:"100%",maxWidth:"100%",minWidth:0}}><ReelScreen reel={r} userId={user?.id} onOpenProfile={openUserProfile} onError={setError} onDelete={deleteReel} onShare={openShare} onNotify={notify} actorName={displayName} saved={savedReelIds.includes(r.id)} onSave={saveReel} onAddToStory={addPostToStory}/></div>)).flat()}{!visibleFeedReels.length&&!selectedPostVideo&&<div className="empty-state">No reels yet. Create the first one.</div>}</div></>}
       {page==="Memories"&&<><div className="page-heading"><h1>Memories</h1></div><div className="empty-state"><Clock/><h3>On This Day</h3><p>Memories will appear here when older posts exist.</p></div></>}
       {page==="Dashboard"&&<><div className="page-heading"><h1>Your dashboard</h1></div><div className="section-card"><h3>Post performance</h3>{dashboard.map(p=><div className="dashboard-row" key={p.id}><span>{p.kind||"Post"}: {(p.content||"Media post").slice(0,90)}</span><b><BarChart3 size={16}/> {p.view_count||0} views</b></div>)}{!dashboard.length&&<p className="muted">No post insights yet.</p>}</div></>}
       {page==="ShareApp"&&<><div className="page-heading"><button className="secondary" onClick={()=>go("Settings")}><ArrowLeft size={17}/> Back</button><h1>Share SynMeet</h1></div><section className="section-card share-app-card"><h2>Share this app to your friends</h2><p>Invite your friends to join SynMeet.</p><div className="share-app-link-row"><input readOnly value="https://syn-meet.vercel.app/"/><button className="primary" onClick={async()=>{try{await navigator.clipboard.writeText("https://syn-meet.vercel.app/");setPublishToast("Link copied!");window.setTimeout(()=>setPublishToast(""),2500);}catch{setError("Copy failed. Please select and copy the link.");}}}>Copy</button></div></section></>}
@@ -1024,9 +1394,9 @@ export default function App() {
       <form className="post-editor-modal" onSubmit={publish}>
         <header className="post-editor-head"><h2>Create post</h2><button type="button" className="modal-x" onClick={()=>setComposerOpen(false)} aria-label="Close"><X/></button></header>
         <div className="post-editor-user"><Avatar src={profile?.avatar_url} name={displayName} verified={profile?.is_verified}/><div><strong>{displayName}</strong><select value={audience} onChange={e=>setAudience(e.target.value)}><option value="public">🌐 Public</option><option value="friends">👥 Friends</option><option value="private">🔒 Only me</option></select></div></div>
-        <div className={`text-post-preview bg-${textBackground} font-${textFont}`}><textarea className="post-editor-text" value={postText} onChange={e=>setPostText(e.target.value)} placeholder="What's on your mind?" autoFocus/></div>
+        <div className={`text-post-preview bg-${textBackground} font-${textFont}`}><textarea className="post-editor-text" style={{fontFamily:CAPTION_FONT_FAMILIES[textFont]||CAPTION_FONT_FAMILIES.default,fontSize:20,lineHeight:1.4}} value={postText} onChange={e=>setPostText(e.target.value)} placeholder="What's on your mind?" autoFocus/></div>
         {postFiles.length>0&&<div className="editor-preview-grid">{postFiles.map((file,i)=>file.type.startsWith("image/")?<div className="editor-preview" key={i}><img src={previewUrls[i]||""} alt="Selected upload" style={{filter:filterCss[postFilter]}}/><button type="button" onClick={()=>setPostFiles(files=>files.filter((_,n)=>n!==i))}><X size={15}/></button></div>:<div className="editor-video-preview" key={i}><Video size={20}/>{file.name}</div>)}</div>}
-        <div className="text-style-panel"><label>Text background <select value={textBackground} onChange={e=>setTextBackground(e.target.value)}><option value="plain">Plain</option><option value="blue">Blue</option><option value="sunset">Sunset</option><option value="mint">Mint</option><option value="lavender">Lavender</option><option value="dark">Dark</option></select></label><label>Font <select value={textFont} onChange={e=>setTextFont(e.target.value)}><option value="default">Default</option><option value="serif">Serif</option><option value="rounded">Rounded</option><option value="mono">Mono</option></select></label></div>
+        <div className="text-style-panel"><label>Text background <select value={textBackground} onChange={e=>setTextBackground(e.target.value)}><option value="plain">Plain</option><option value="blue">Blue</option><option value="sunset">Sunset</option><option value="mint">Mint</option><option value="lavender">Lavender</option><option value="dark">Dark</option></select></label><label>Font <select value={textFont} onChange={e=>setTextFont(e.target.value)}><option value="default">1. Classic</option><option value="serif">2. Serif</option><option value="rounded">3. Rounded</option><option value="mono">4. Monospace</option><option value="elegant">5. Elegant</option><option value="modern">6. Modern</option><option value="bold">7. Bold Display</option><option value="handwritten">8. Handwritten</option></select></label></div>
         <div className="filter-panel"><strong>Photo filters</strong><div className="filter-options">{Object.entries(filterOptions).map(([key,label])=><button type="button" key={key} className={postFilter===key?"selected":""} onClick={()=>setPostFilter(key)}><span className={`filter-swatch filter-${key}`}>Aa</span>{label}</button>)}</div></div>
         <div className="post-editor-tools"><label className="upload-label"><ImageIcon size={19}/> Add photos/videos<input ref={postInput} hidden type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple onChange={e=>setPostFiles(Array.from(e.target.files||[]).slice(0,10))}/></label><input className="feeling-input" value={feeling} onChange={e=>setFeeling(e.target.value)} placeholder="Feeling / activity"/></div>
         <button className="primary post-editor-publish" disabled={posting||(!postText.trim()&&!postFiles.length)}>{posting?"Publishing…":"Publish"}</button>
@@ -1113,6 +1483,19 @@ export default function App() {
     {showEarn&&<div className="overlay" onMouseDown={e=>e.target===e.currentTarget&&setShowEarn(false)}><section className="policy-card earn-card"><button className="modal-x" onClick={()=>setShowEarn(false)}><X/></button><Crown size={36}/><h2>SynMeet+ monthly</h2><strong className="earn-price">$1 <small>/ month</small></strong><p>Premium experience, additional themes and connection features.</p><p>For more details, inbox:</p><a href="mailto:shoebrahmanmahid@gmail.com">shoebrahmanmahid@gmail.com</a><small className="muted">This is an information screen. No payment is collected in this version.</small></section></div>}
     {friendsModalOpen&&<div className="overlay friends-modal-overlay" role="dialog" aria-modal="true" onMouseDown={e=>{if(e.target===e.currentTarget)setFriendsModalOpen(false);}}><section className="friends-modal"><header><div><h2>Your friends</h2><p>{myFriends.length} friends</p></div><button className="modal-x" onClick={()=>setFriendsModalOpen(false)}><X/></button></header><label className="friends-search"><Search size={18}/><input value={friendSearch} onChange={e=>setFriendSearch(e.target.value)} placeholder="Search friend name or ID…"/></label><div className="friends-modal-list">{myFriends.filter(f=>{const id=f.sender_id===user?.id?f.receiver_id:f.sender_id;const fp=friendProfiles[id]||{};const q=friendSearch.trim().toLowerCase();return !q||`${fp.full_name||""} ${fp.username||""} ${id}`.toLowerCase().includes(q);}).map(f=>{const id=f.sender_id===user?.id?f.receiver_id:f.sender_id;const fp=friendProfiles[id]||{};return <div className="friend-manage-row" key={f.id}><Avatar src={fp.avatar_url} name={fp.full_name}/><button type="button" className="friend-manage-info friend-profile-link" onClick={()=>{setFriendsModalOpen(false);openUserProfile(id);}} title="Open profile"><b>{fp.full_name||"SynMeet member"}</b><small>@{fp.username||"member"}</small><small className="friend-id-text">ID: {id}</small></button><button className="secondary" onClick={()=>removeFriend(f)}>Remove</button><button className="danger-button" onClick={()=>{if(window.confirm("Block this account? It will also be removed from your friends.")){block(id);setFriendsModalOpen(false);}}}>Block</button></div>;})}{!myFriends.length&&<p className="muted">You have no friends yet.</p>}{myFriends.length>0&&!myFriends.some(f=>{const id=f.sender_id===user?.id?f.receiver_id:f.sender_id;const fp=friendProfiles[id]||{};return `${fp.full_name||""} ${fp.username||""} ${id}`.toLowerCase().includes(friendSearch.trim().toLowerCase());})&&<p className="muted">No friends match that search.</p>}</div></section></div>}
     {welcomeStep>=0&&user&&<div className="overlay welcome-overlay" role="dialog" aria-modal="true"><section className="welcome-card"><div className="welcome-brand"><picture className="synmeet-theme-logo"><img src={dark?synmeetDarkLogo:synmeetLogo} alt="SynMeet"/></picture><span>Welcome to SynMeet</span></div><div className="welcome-pages">{[0,1,2].map(i=><span key={i} className={welcomeStep===i?"active":""}/>)}</div>{welcomeStep===0?<><div className="welcome-feature-icon"><Globe size={36}/></div><h2>Connect around the world</h2><p>Discover people, build friendships and stay connected with a growing community.</p><div className="welcome-feature-list"><span><UsersRound/> Find friends and send requests</span><span><MessageCircle/> Free one-to-one chat</span></div></>:welcomeStep===1?<><div className="welcome-feature-icon"><Play size={36}/></div><h2>Share every moment</h2><p>Post photos, share videos and enjoy Reels from people you connect with.</p><div className="welcome-feature-list"><span><ImageIcon/> Posts, stories and memories</span><span><Heart/> Reactions, comments and sharing</span></div></>:<><div className="welcome-feature-icon"><Sparkles size={36}/></div><h2>A fresh, friendly experience</h2><p>Enjoy a clean modern interface with easy navigation, privacy controls and useful tools.</p><div className="welcome-feature-list"><span><ShieldCheck/> Privacy and account controls</span><span><Zap/> Simple and user-friendly design</span></div></>}<div className="welcome-actions">{welcomeStep<2?<button className="primary" onClick={()=>setWelcomeStep(v=>Math.min(2,v+1))}>Next <ChevronDown size={16}/></button>:<button className="primary" onClick={finishWelcome}>Start <Rocket size={16}/></button>}<button className="welcome-skip" onClick={finishWelcome}>Skip</button></div></section></div>}
+
+    <style>{`.chat-conversation-head{display:flex!important;align-items:center!important;gap:8px!important}.chat-call-button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 42px!important;width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:10!important;border-radius:50%!important;}`}</style>
+    <audio ref={voiceRemoteAudioRef} autoPlay playsInline className="voice-remote-audio"/>
+    {voiceCall&&<div className="overlay voice-call-overlay" role="dialog" aria-modal="true" aria-label="Voice call" style={{position:"fixed",inset:0,zIndex:99999,width:"100vw",height:"100dvh",display:"grid",placeItems:"center",padding:16,background:"#080d18",color:"#fff"}}>
+      <section className="voice-call-card" style={{width:"min(100% - 32px,420px)",textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center",gap:18,padding:"32px 24px",background:"transparent",color:"#fff",boxShadow:"none"}}>
+        <Avatar size={104} src={voiceCall.peerAvatar||friendProfiles[voiceCall.peerId]?.avatar_url} name={voiceCall.peerName}/>
+        <h2 style={{margin:0,fontSize:26}}>{voiceCall.peerName}</h2>
+        <p style={{margin:0,color:"#cbd5e1"}}>ID: {voiceCall.peerUserId||voiceCall.peerId}</p>
+        <p style={{margin:0,color:"#dbeafe",fontSize:18}}>{voiceCall.status==="connected"?voiceTimeLabel:voiceCall.status==="incoming"?"Incoming call":voiceCall.status==="ringing"?"Ringing…":voiceCall.status==="calling"?"Calling…":"Connecting…"}</p>
+        {voiceCall.status==="incoming"?<div className="voice-call-actions" style={{display:"flex",gap:24,justifyContent:"center"}}><button type="button" className="voice-call-decline" onClick={declineVoiceCall}><PhoneOff/><span>Decline</span></button><button type="button" className="voice-call-accept" onClick={acceptVoiceCall}><Phone/><span>Accept</span></button></div>:<div className="voice-call-actions" style={{display:"flex",gap:24,justifyContent:"center"}}>{voiceCall.status==="connected"&&<button type="button" className={`voice-call-mute ${voiceMuted?"is-muted":""}`} onClick={toggleVoiceMute}>{voiceMuted?<MicOff/>:<Mic/>}<span>{voiceMuted?"Unmute":"Mute"}</span></button>}<button type="button" className="voice-call-decline" onClick={endVoiceCall}><PhoneOff/><span>End call</span></button></div>}
+      </section>
+    </div>}
+
     {authOpen&&<AuthModal dark={dark} mode={authMode} setMode={setAuthMode} onClose={()=>setAuthOpen(false)} onSubmit={authSubmit} busy={authBusy} error={authError} message={authMessage} name={authName} setName={setAuthName} email={email} setEmail={setEmail} password={password} setPassword={setPassword} onBack={addAccountFlow?backFromAddAccount:undefined}/> }
   </div>;
 }

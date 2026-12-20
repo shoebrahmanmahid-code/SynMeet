@@ -1135,11 +1135,23 @@ export default function App() {
       // device, which was causing valid incoming calls to be rejected immediately.
       const blockedByMe=blockedUsers.some(x=>x.blocked_id===signal.from);
       if(blockedByMe){await sendVoiceSignal(signal.from,{type:"decline",callId:signal.callId});return;}
-      // Ignore duplicate delivery of the same invitation, but report genuinely busy calls.
-      if(voiceCallRef.current){
-        if(voiceCallRef.current.id===signal.callId&&voiceCallRef.current.peerId===signal.from)return;
-        await sendVoiceSignal(signal.from,{type:"busy",callId:signal.callId});
-        return;
+      // Ignore duplicate delivery of the same invitation.
+      // Clear abandoned ringing/calling states so a previous missed call cannot
+      // make this account appear permanently busy on every later attempt.
+      const activeCall=voiceCallRef.current;
+      if(activeCall){
+        if(activeCall.id===signal.callId&&activeCall.peerId===signal.from)return;
+        const pendingStatuses=["incoming","calling","ringing"];
+        const pendingAge=Date.now()-(activeCall.startedAt||0);
+        const abandonedPending=pendingStatuses.includes(activeCall.status)&&pendingAge>45000;
+        if(abandonedPending){
+          cleanupVoiceCall();
+        }else if(activeCall.status==="connected"||activeCall.status==="connecting"||pendingStatuses.includes(activeCall.status)){
+          await sendVoiceSignal(signal.from,{type:"busy",callId:signal.callId});
+          return;
+        }else{
+          cleanupVoiceCall();
+        }
       }
       const senderProfile=friendProfiles[signal.from]||{};
       const incomingCall={id:signal.callId,role:"incoming",status:"incoming",peerId:signal.from,peerUserId:signal.from,peerName:signal.callerName||senderProfile.full_name||"SynMeet member",peerAvatar:signal.callerAvatar||senderProfile.avatar_url||null,offer:signal.offer,startedAt:Date.now(),callLogMessageId:signal.callLogMessageId||null};

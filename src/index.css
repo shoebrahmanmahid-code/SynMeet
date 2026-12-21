@@ -1281,3 +1281,14 @@ body{overscroll-behavior-y:contain}
   .voice-call-actions button svg{width:62px!important;height:62px!important}
   .chat-call-button{width:38px!important;height:38px!important;min-width:38px!important;flex-basis:38px!important}
 }
+
+
+/* Admin user details: friends and privacy-preserving chat activity summary. */
+.admin-details-section{padding:18px;margin-top:14px}.admin-details-section h3{display:flex;align-items:center;gap:8px;margin:0 0 8px}.admin-friend-list{display:grid;gap:2px}.admin-friend-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}.admin-friend-row>span{display:flex;flex-direction:column;gap:3px;min-width:0}.admin-friend-row small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}.admin-chat-summary{display:flex;align-items:center;gap:10px;padding:14px;margin-top:14px;border-radius:12px;background:var(--soft)}.admin-chat-summary>span{display:flex;flex-direction:column;gap:3px}.admin-chat-summary small,.admin-privacy-note{font-size:11px;color:var(--muted)}.admin-privacy-note{line-height:1.5;margin:10px 0 0}
+
+/* Admin friends: clickable rows reveal the selected friend's ID */
+.admin-friend-row{width:100%;text-align:left;background:transparent;color:inherit;font:inherit;cursor:pointer;border-left:0;border-right:0;border-top:0}
+.admin-friend-row:hover{background:var(--soft)}
+.admin-friend-row .admin-friend-id{font-size:11px;color:var(--text);overflow-wrap:anywhere;user-select:text}
+.admin-friend-expand{margin-left:auto;font-size:20px;font-weight:600;color:var(--muted);flex:0 0 auto}
+.admin-friendship-status{font-size:12px!important;margin:2px 0 0!important}

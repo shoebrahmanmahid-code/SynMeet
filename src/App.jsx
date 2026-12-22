@@ -1266,8 +1266,8 @@ export default function App() {
     };
   },[user?.id,cleanupVoiceCall]);
 
-  // Play a repeating ringtone for incoming calls and a softer ringback for the caller.
-  // Browsers may block incoming autoplay until the recipient has interacted with the site.
+  // Messenger-style repeating ringback for the caller and ringtone for the recipient.
+  // The tone is synthesized locally, so no external audio file or network request is needed.
   useEffect(()=>{
     const shouldRing=voiceCall&&(voiceCall.status==="incoming"||voiceCall.status==="ringing"||voiceCall.status==="calling");
     if(!shouldRing)return;
@@ -1280,23 +1280,35 @@ export default function App() {
       const incoming=voiceCall.status==="incoming";
       const playTone=()=>{
         if(context.state==="closed")return;
-        const now=context.currentTime;
-        const frequencies=incoming?[660,880]:[480,620];
-        frequencies.forEach((frequency,index)=>{
-          const oscillator=context.createOscillator();
-          const gain=context.createGain();
-          oscillator.type="sine";
-          oscillator.frequency.setValueAtTime(frequency,now);
-          gain.gain.setValueAtTime(0.0001,now);
-          gain.gain.exponentialRampToValueAtTime(0.10,now+0.035);
-          gain.gain.setValueAtTime(0.10,now+0.22);
-          gain.gain.exponentialRampToValueAtTime(0.0001,now+0.34);
-          oscillator.connect(gain);gain.connect(context.destination);
-          oscillator.start(now+(index*0.16));oscillator.stop(now+0.38+(index*0.16));
+        const base=context.currentTime;
+        // Two short, paired-tone bursts followed by a clear pause.
+        const frequencies=incoming?[660,880]:[440,480];
+        const bursts=incoming?[0,0.48]:[0,0.62];
+        bursts.forEach((offset)=>{
+          frequencies.forEach((frequency,index)=>{
+            const oscillator=context.createOscillator();
+            const gain=context.createGain();
+            const start=base+offset+(index*0.012);
+            const end=start+0.34;
+            oscillator.type="sine";
+            oscillator.frequency.setValueAtTime(frequency,start);
+            gain.gain.setValueAtTime(0.0001,start);
+            gain.gain.exponentialRampToValueAtTime(incoming?0.085:0.065,start+0.025);
+            gain.gain.setValueAtTime(incoming?0.085:0.065,start+0.25);
+            gain.gain.exponentialRampToValueAtTime(0.0001,end);
+            oscillator.connect(gain);gain.connect(context.destination);
+            oscillator.start(start);oscillator.stop(end+0.015);
+          });
         });
       };
-      context.resume().then(playTone).catch(()=>{});
-      voiceRingtoneRef.current.timer=window.setInterval(playTone,incoming?1250:1900);
+      const startRinging=async()=>{
+        try{
+          if(context.state==="suspended")await context.resume();
+          if(context.state!=="closed")playTone();
+        }catch{}
+      };
+      startRinging();
+      voiceRingtoneRef.current.timer=window.setInterval(startRinging,incoming?2200:3200);
     }catch{}
     return()=>{
       if(voiceRingtoneRef.current.timer)window.clearInterval(voiceRingtoneRef.current.timer);
